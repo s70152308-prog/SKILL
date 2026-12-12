@@ -399,7 +399,13 @@
       slotsBox.innerHTML = '<p class="slots__empty">Сначала выберите дату.</p>';
       return;
     }
-    const entries = await D.getDay(state.date);
+    let entries;
+    try {
+      entries = await D.getDay(state.date);
+    } catch (err) {
+      slotsBox.innerHTML = '<p class="slots__empty">Не удалось загрузить свободное время. Проверьте интернет и выберите дату ещё раз — или запишитесь по телефону +992 979 21 71 71.</p>';
+      return;
+    }
     const busyName = state.master === ANY ? "Все мастера заняты" : `${masterName(state.master)} занят`;
     slotsBox.innerHTML = "";
     let free = 0;
@@ -518,6 +524,15 @@
         phone: phoneInput.value.trim()
       });
     } catch (err) {
+      if (err.message !== "taken") {
+        // Сеть или данные — остаёмся на шаге с контактами
+        errorOf("phone").textContent = err.message === "limit"
+          ? "На этот номер уже есть 3 будущие записи. Чтобы изменить запись, позвоните: +992 979 21 71 71."
+          : err.message === "invalid"
+            ? "Проверьте имя и телефон и попробуйте ещё раз."
+            : "Не удалось отправить запись. Проверьте интернет и попробуйте ещё раз — или позвоните: +992 979 21 71 71.";
+        return;
+      }
       // Время успели занять — возвращаем к выбору времени
       state.time = "";
       goToStep(3);

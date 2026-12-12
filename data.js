@@ -1,22 +1,16 @@
 /* =========================================================
    SKIL BARBERS — слой данных (записи, занятость, вход барберов)
 
-   СЕЙЧАС: ДЕМО-РЕЖИМ. Всё хранится в localStorage этого браузера.
-   Можно проверить всю систему на одном компьютере: открыть сайт
-   и кабинет барбера в двух вкладках — изменения видны сразу.
-
-   ШАГ 2: здесь же подключается Supabase (общая база для всех
-   клиентов и барберов) и уведомления в Telegram. Остальные файлы
-   при этом менять почти не придётся — они работают только через
-   объект window.SkilData.
+   Два режима, остальные файлы работают одинаково через window.SkilData:
+   • ОБЩАЯ БАЗА (Supabase) — если в config.js заполнены адрес и ключ.
+     Записи видят все клиенты и барберы, вход по настоящим паролям.
+   • ДЕМО — если config.js пустой. Всё хранится в localStorage
+     этого браузера, только для проверки на одном устройстве.
    ========================================================= */
 (function () {
   "use strict";
 
-  const STORE_KEY = "skil-demo-v1";
-  const SESSION_KEY = "skil-session";
-
-  /* ИЗМЕНИТЕ ЗДЕСЬ: барберы */
+  /* ИЗМЕНИТЕ ЗДЕСЬ: барберы (id те же, что в supabase/1-schema.sql) */
   const BARBERS = [
     { id: "aslan", name: "Аслан" },
     { id: "iskandar", name: "Искандар" },
@@ -35,25 +29,14 @@
     { name: "Комплекс «стрижка + борода»", price: "уточнить", duration: 60 }
   ];
 
-  /* ИЗМЕНИТЕ ЗДЕСЬ: часы работы (Пн–Вс, 10:00–22:00) и шаг сетки */
+  /* ИЗМЕНИТЕ ЗДЕСЬ: часы работы (Пн–Вс, 10:00–22:00) и шаг сетки.
+     При изменении поправьте и проверку в supabase/1-schema.sql */
   const HOURS = { start: 10, end: 22 };
   const SLOT_STEP = 60;
-
-  /* Демо-доступы — только для проверки на этом компьютере.
-     В рабочей версии логины и пароли хранятся в Supabase,
-     а не в коде сайта. */
-  const DEMO_ACCOUNTS = [
-    { login: "aslan", password: "aslan123", role: "barber", barberId: "aslan" },
-    { login: "iskandar", password: "iskandar123", role: "barber", barberId: "iskandar" },
-    { login: "akbar", password: "akbar123", role: "barber", barberId: "akbar" },
-    { login: "salim", password: "salim123", role: "barber", barberId: "salim" },
-    { login: "owner", password: "owner123", role: "owner", barberId: null }
-  ];
 
   /* ---------- Вспомогательное ---------- */
   const toMin = (t) => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
   const toTime = (min) => String(Math.floor(min / 60)).padStart(2, "0") + ":" + String(min % 60).padStart(2, "0");
-  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
   // Сегодняшняя дата по местному времени в формате ГГГГ-ММ-ДД
   function localISO(d = new Date()) {
@@ -93,123 +76,350 @@
     return toMin(time) <= now.getHours() * 60 + now.getMinutes();
   }
 
-  /* ---------- Хранилище (демо: localStorage) ---------- */
-  let memoryStore = [];
-  function load() {
-    try { return JSON.parse(localStorage.getItem(STORE_KEY)) || []; }
-    catch (e) { return memoryStore; }
-  }
-  function save(list) {
-    memoryStore = list;
-    try { localStorage.setItem(STORE_KEY, JSON.stringify(list)); } catch (e) { /* хранилище недоступно */ }
-    listeners.forEach((cb) => cb());
-  }
+  const canEdit = (s, barberId) => s.role === "owner" || s.barberId === barberId;
 
   const listeners = [];
-  window.addEventListener("storage", (e) => {
-    if (e.key === STORE_KEY) listeners.forEach((cb) => cb());
-  });
+  const notify = () => listeners.forEach((cb) => { try { cb(); } catch (e) { /* ошибка в обработчике */ } });
 
-  function requireSession() {
-    const s = api.session();
-    if (!s) throw new Error("auth");
-    return s;
-  }
-  function canEdit(s, barberId) {
-    return s.role === "owner" || s.barberId === barberId;
-  }
-
-  /* ---------- Публичный интерфейс ---------- */
-  const api = {
-    mode: "demo",
-    BARBERS, SERVICES, HOURS, SLOT_STEP, DEMO_ACCOUNTS,
+  const common = {
+    BARBERS, SERVICES, HOURS, SLOT_STEP,
     toMin, toTime, localISO, slotTimes, barberName, serviceDuration, isSlotFree, isPast,
-
-    /* Для сайта: занятость на день БЕЗ личных данных клиентов */
-    async getDay(date) {
-      return load()
-        .filter((e) => e.date === date)
-        .map(({ barberId, date: d, time, duration }) => ({ barberId, date: d, time, duration }));
-    },
-
-    /* Для сайта: создать запись. barberId может быть "any" — тогда
-       назначается первый свободный барбер. Ошибка "taken" — время уже занято. */
-    async createBooking({ barberId, date, time, service, name, phone }) {
-      const list = load();
-      const duration = serviceDuration(service);
-      if (isPast(date, time)) throw new Error("taken");
-      let id = barberId;
-      if (barberId === "any") {
-        const free = BARBERS.find((b) => isSlotFree(list, b.id, date, time, duration));
-        if (!free) throw new Error("taken");
-        id = free.id;
-      } else if (!isSlotFree(list, id, date, time, duration)) {
-        throw new Error("taken");
-      }
-      const entry = {
-        id: uid(), type: "booking", barberId: id, date, time, duration,
-        service, name, phone, createdAt: Date.now()
-      };
-      list.push(entry);
-      save(list);
-      // ШАГ 2: здесь сервер отправит барберу сообщение в Telegram.
-      return entry;
-    },
-
-    /* ---------- Вход барбера / владельца ---------- */
-    async login(login, password) {
-      const acc = DEMO_ACCOUNTS.find((a) => a.login === login.trim().toLowerCase() && a.password === password);
-      if (!acc) throw new Error("bad-credentials");
-      const s = { login: acc.login, role: acc.role, barberId: acc.barberId };
-      try { sessionStorage.setItem(SESSION_KEY, JSON.stringify(s)); } catch (e) { api._session = s; }
-      return s;
-    },
-    session() {
-      try { return JSON.parse(sessionStorage.getItem(SESSION_KEY)) || api._session || null; }
-      catch (e) { return api._session || null; }
-    },
-    logout() {
-      api._session = null;
-      try { sessionStorage.removeItem(SESSION_KEY); } catch (e) { /* ничего */ }
-    },
-
-    /* ---------- Кабинет: полное расписание (с данными клиентов) ---------- */
-    async getSchedule(date, barberId) {
-      const s = requireSession();
-      return load().filter((e) =>
-        e.date === date &&
-        (s.role === "owner" ? (!barberId || e.barberId === barberId) : e.barberId === s.barberId));
-    },
-
-    // Все записи, видимые этому пользователю (для уведомлений о новых)
-    async getVisibleBookings() {
-      const s = requireSession();
-      return load().filter((e) => e.type === "booking" && (s.role === "owner" || e.barberId === s.barberId));
-    },
-
-    /* Барбер сам отмечает время как занятое */
-    async blockSlot(barberId, date, time, note) {
-      const s = requireSession();
-      if (!canEdit(s, barberId)) throw new Error("forbidden");
-      const list = load();
-      if (!isSlotFree(list, barberId, date, time, SLOT_STEP)) throw new Error("taken");
-      list.push({ id: uid(), type: "block", barberId, date, time, duration: SLOT_STEP, note: note || "", createdAt: Date.now() });
-      save(list);
-    },
-
-    /* Освободить время или отменить запись */
-    async removeEntry(id) {
-      const s = requireSession();
-      const list = load();
-      const entry = list.find((e) => e.id === id);
-      if (!entry) return;
-      if (!canEdit(s, entry.barberId)) throw new Error("forbidden");
-      save(list.filter((e) => e.id !== id));
-    },
-
     /* Подписка на изменения (новые записи, отметки «занято») */
-    subscribe(cb) { listeners.push(cb); }
+    subscribe(cb) { listeners.push(cb); startWatching(); }
   };
+  let startWatching = () => {};
 
-  window.SkilData = api;
+  /* =========================================================
+     ОБЩАЯ БАЗА — Supabase
+     ========================================================= */
+  function createCloud(cfg) {
+    const sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, {
+      auth: { persistSession: true, autoRefreshToken: true, storageKey: "skil-auth" }
+    });
+    let current = null;   // { login, role, barberId } вошедшего сотрудника
+    let channel = null;   // живое обновление для кабинета
+    let lastVersion = null;
+    let watching = false;
+
+    const fromRow = (r) => ({
+      id: r.id,
+      type: r.type,
+      barberId: r.barber_id,
+      date: r.day,
+      time: String(r.start_time).slice(0, 5),
+      duration: r.duration,
+      service: r.service || "",
+      name: r.client_name || "",
+      phone: r.client_phone || "",
+      note: r.note || "",
+      createdAt: Date.parse(r.created_at) || 0
+    });
+
+    // Перевод ошибок базы в понятные коды: taken / limit / invalid / forbidden / network
+    function fail(error) {
+      const msg = String((error && error.message) || "");
+      if ((error && error.code === "23P01") || /\btaken\b/.test(msg)) throw new Error("taken");
+      if (/\blimit\b/.test(msg)) throw new Error("limit");
+      if (/\binvalid\b/.test(msg)) throw new Error("invalid");
+      if (error && error.code === "42501") throw new Error("forbidden");
+      throw new Error("network");
+    }
+
+    function requireSession() {
+      if (!current) throw new Error("auth");
+      return current;
+    }
+
+    async function loadProfile(user) {
+      const { data, error } = await sb.from("staff").select("role, barber_id").eq("user_id", user.id).maybeSingle();
+      if (error || !data) return null;
+      return { login: String(user.email || "").split("@")[0], role: data.role, barberId: data.barber_id };
+    }
+
+    // Узнаём о новых записях: метка изменений + мгновенный сигнал для кабинета
+    async function checkVersion() {
+      const { data, error } = await sb.rpc("get_version");
+      if (error) return;
+      const changed = lastVersion !== null && data !== lastVersion;
+      lastVersion = data;
+      if (changed) notify();
+    }
+    function startRealtime() {
+      if (channel || !current) return;
+      channel = sb.channel("skil-entries")
+        .on("postgres_changes", { event: "*", schema: "public", table: "entries" }, () => checkVersion())
+        .subscribe();
+    }
+    function stopRealtime() {
+      if (channel) { sb.removeChannel(channel); channel = null; }
+    }
+    startWatching = () => {
+      if (watching) return;
+      watching = true;
+      checkVersion();
+      setInterval(() => { if (!document.hidden) checkVersion(); }, 15000);
+      document.addEventListener("visibilitychange", () => { if (!document.hidden) checkVersion(); });
+      window.addEventListener("online", checkVersion);
+    };
+
+    const ready = (async () => {
+      try {
+        const { data } = await sb.auth.getSession();
+        if (data && data.session) {
+          current = await loadProfile(data.session.user);
+          if (current) startRealtime();
+        }
+      } catch (e) { /* нет сети — покажем форму входа */ }
+      sb.auth.onAuthStateChange((event) => {
+        if (event === "SIGNED_OUT") { current = null; stopRealtime(); }
+      });
+    })();
+
+    return {
+      mode: "cloud",
+      ready,
+
+      async getDay(date) {
+        const { data, error } = await sb.rpc("get_day", { p_day: date });
+        if (error) fail(error);
+        return (data || []).map((r) => ({ barberId: r.barber_id, date, time: r.start_time, duration: r.duration }));
+      },
+
+      async createBooking({ barberId, date, time, service, name, phone }) {
+        const { data, error } = await sb.rpc("create_booking", {
+          p_barber: barberId, p_day: date, p_time: time, p_service: service, p_name: name, p_phone: phone
+        });
+        if (error) fail(error);
+        const row = Array.isArray(data) ? data[0] : data;
+        if (!row) throw new Error("taken");
+        checkVersion();
+        return {
+          id: row.id, type: "booking", barberId: row.barber_id, date, time: row.start_time,
+          duration: row.duration, service, name, phone, createdAt: Date.now()
+        };
+      },
+
+      /* ---------- Вход барбера / владельца ---------- */
+      async login(login, password) {
+        const name = login.trim().toLowerCase();
+        const email = name.includes("@") ? name
+          : cfg.loginEmail ? cfg.loginEmail.replace("{login}", name)
+          : name + "@" + (cfg.loginDomain || "skil-barbers.local");
+        const { data, error } = await sb.auth.signInWithPassword({ email, password });
+        if (error) {
+          throw new Error(!error.status || error.name === "AuthRetryableFetchError" ? "network" : "bad-credentials");
+        }
+        const profile = await loadProfile(data.user);
+        if (!profile) {
+          await sb.auth.signOut({ scope: "local" });
+          throw new Error("no-profile");
+        }
+        current = profile;
+        startRealtime();
+        return profile;
+      },
+      session() { return current; },
+      logout() {
+        current = null;
+        stopRealtime();
+        sb.auth.signOut({ scope: "local" }).catch(() => {});
+      },
+
+      /* ---------- Кабинет: полное расписание (с данными клиентов) ---------- */
+      async getSchedule(date, barberId) {
+        const s = requireSession();
+        const id = s.role === "owner" ? barberId : s.barberId;
+        let q = sb.from("entries").select("*").eq("day", date);
+        if (id) q = q.eq("barber_id", id);
+        const { data, error } = await q.order("start_time");
+        if (error) fail(error);
+        return (data || []).map(fromRow);
+      },
+
+      // Будущие записи, видимые этому пользователю (для уведомлений о новых)
+      async getVisibleBookings() {
+        const s = requireSession();
+        let q = sb.from("entries").select("*").eq("type", "booking").gte("day", localISO());
+        if (s.role !== "owner") q = q.eq("barber_id", s.barberId);
+        const { data, error } = await q;
+        if (error) fail(error);
+        return (data || []).map(fromRow);
+      },
+
+      /* Барбер сам отмечает время как занятое */
+      async blockSlot(barberId, date, time, note) {
+        const s = requireSession();
+        if (!canEdit(s, barberId)) throw new Error("forbidden");
+        const { error } = await sb.from("entries").insert({
+          type: "block", barber_id: barberId, day: date, start_time: time, duration: SLOT_STEP, note: note || ""
+        });
+        if (error) fail(error);
+        checkVersion();
+      },
+
+      /* Освободить время или отменить запись */
+      async removeEntry(id) {
+        requireSession();
+        const { error } = await sb.from("entries").delete().eq("id", id);
+        if (error) fail(error);
+        checkVersion();
+      }
+    };
+  }
+
+  /* =========================================================
+     ДЕМО — localStorage этого браузера
+     ========================================================= */
+  function createDemo() {
+    const STORE_KEY = "skil-demo-v1";
+    const SESSION_KEY = "skil-session";
+    // Демо-доступы работают ТОЛЬКО в демо-режиме. С общей базой
+    // вход идёт по настоящим паролям из Supabase, эти не действуют.
+    const DEMO_ACCOUNTS = [
+      { login: "aslan", password: "aslan123", role: "barber", barberId: "aslan" },
+      { login: "iskandar", password: "iskandar123", role: "barber", barberId: "iskandar" },
+      { login: "akbar", password: "akbar123", role: "barber", barberId: "akbar" },
+      { login: "salim", password: "salim123", role: "barber", barberId: "salim" },
+      { login: "owner", password: "owner123", role: "owner", barberId: null }
+    ];
+    const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    let memoryStore = [];
+    let memorySession = null;
+
+    function load() {
+      try { return JSON.parse(localStorage.getItem(STORE_KEY)) || []; }
+      catch (e) { return memoryStore; }
+    }
+    function save(list) {
+      memoryStore = list;
+      try { localStorage.setItem(STORE_KEY, JSON.stringify(list)); } catch (e) { /* хранилище недоступно */ }
+      notify();
+    }
+    window.addEventListener("storage", (e) => { if (e.key === STORE_KEY) notify(); });
+
+    const api = {
+      mode: "demo",
+      ready: Promise.resolve(),
+
+      async getDay(date) {
+        return load()
+          .filter((e) => e.date === date)
+          .map(({ barberId, date: d, time, duration }) => ({ barberId, date: d, time, duration }));
+      },
+
+      async createBooking({ barberId, date, time, service, name, phone }) {
+        const list = load();
+        const duration = serviceDuration(service);
+        if (isPast(date, time)) throw new Error("taken");
+        let id = barberId;
+        if (barberId === "any") {
+          const free = BARBERS.find((b) => isSlotFree(list, b.id, date, time, duration));
+          if (!free) throw new Error("taken");
+          id = free.id;
+        } else if (!isSlotFree(list, id, date, time, duration)) {
+          throw new Error("taken");
+        }
+        const entry = { id: uid(), type: "booking", barberId: id, date, time, duration, service, name, phone, createdAt: Date.now() };
+        list.push(entry);
+        save(list);
+        return entry;
+      },
+
+      async login(login, password) {
+        const acc = DEMO_ACCOUNTS.find((a) => a.login === login.trim().toLowerCase() && a.password === password);
+        if (!acc) throw new Error("bad-credentials");
+        const s = { login: acc.login, role: acc.role, barberId: acc.barberId };
+        memorySession = s;
+        try { sessionStorage.setItem(SESSION_KEY, JSON.stringify(s)); } catch (e) { /* только в памяти */ }
+        return s;
+      },
+      session() {
+        try { return JSON.parse(sessionStorage.getItem(SESSION_KEY)) || memorySession; }
+        catch (e) { return memorySession; }
+      },
+      logout() {
+        memorySession = null;
+        try { sessionStorage.removeItem(SESSION_KEY); } catch (e) { /* ничего */ }
+      },
+
+      async getSchedule(date, barberId) {
+        const s = requireSession();
+        return load().filter((e) =>
+          e.date === date &&
+          (s.role === "owner" ? (!barberId || e.barberId === barberId) : e.barberId === s.barberId));
+      },
+
+      async getVisibleBookings() {
+        const s = requireSession();
+        return load().filter((e) => e.type === "booking" && (s.role === "owner" || e.barberId === s.barberId));
+      },
+
+      async blockSlot(barberId, date, time, note) {
+        const s = requireSession();
+        if (!canEdit(s, barberId)) throw new Error("forbidden");
+        const list = load();
+        if (!isSlotFree(list, barberId, date, time, SLOT_STEP)) throw new Error("taken");
+        list.push({ id: uid(), type: "block", barberId, date, time, duration: SLOT_STEP, note: note || "", createdAt: Date.now() });
+        save(list);
+      },
+
+      async removeEntry(id) {
+        const s = requireSession();
+        const list = load();
+        const entry = list.find((e) => e.id === id);
+        if (!entry) return;
+        if (!canEdit(s, entry.barberId)) throw new Error("forbidden");
+        save(list.filter((e) => e.id !== id));
+      }
+    };
+    function requireSession() {
+      const s = api.session();
+      if (!s) throw new Error("auth");
+      return s;
+    }
+    return api;
+  }
+
+  /* ---------- Выбор режима ---------- */
+  const cfg = window.SKIL_CONFIG || {};
+  const key = String(cfg.supabaseKey || "").trim();
+  let backend;
+
+  if (cfg.supabaseUrl && key) {
+    if (/^sb_secret_/.test(key) || /service_role/.test(atobSafe(key.split(".")[1]))) {
+      // Секретный ключ в коде сайта = полный доступ к базе для любого посетителя
+      console.error("SKIL BARBERS: в config.js вставлен СЕКРЕТНЫЙ ключ. Замените его на Publishable / anon ключ.");
+      warnBanner("Ошибка настройки: в config.js вставлен секретный ключ Supabase. Замените его на Publishable (anon) ключ.");
+      backend = createOffline();
+    } else if (!window.supabase || !window.supabase.createClient) {
+      console.error("SKIL BARBERS: не загрузилась библиотека Supabase.");
+      backend = createOffline();
+    } else {
+      backend = createCloud({ supabaseUrl: String(cfg.supabaseUrl).trim(), supabaseKey: key, loginDomain: cfg.loginDomain, loginEmail: cfg.loginEmail });
+    }
+  } else {
+    backend = createDemo();
+  }
+
+  // База настроена, но недоступна: ничего не сохраняем молча на устройстве,
+  // а честно показываем ошибку — клиент позвонит или попробует позже
+  function createOffline() {
+    const off = async () => { throw new Error("network"); };
+    return Object.assign(createDemo(), { mode: "offline", getDay: off, createBooking: off, login: off });
+  }
+
+  function atobSafe(s) {
+    try { return atob(String(s || "").replace(/-/g, "+").replace(/_/g, "/")); } catch (e) { return ""; }
+  }
+  function warnBanner(text) {
+    const show = () => {
+      const bar = document.createElement("div");
+      bar.textContent = text;
+      bar.style.cssText = "position:fixed;left:0;right:0;bottom:0;z-index:9999;padding:12px 16px;background:#b4553f;color:#fff;font:600 14px/1.4 sans-serif;text-align:center";
+      document.body.appendChild(bar);
+    };
+    if (document.body) show(); else document.addEventListener("DOMContentLoaded", show);
+  }
+
+  window.SkilData = Object.assign({}, common, backend);
 })();

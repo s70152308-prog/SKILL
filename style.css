@@ -1659,3 +1659,5 @@ em { font-style: italic; }
   }
   .reveal { opacity: 1; transform: none; }
 }
+
+.schedule__empty { padding: 28px 4px; color: var(--ink-soft); }

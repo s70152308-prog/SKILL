@@ -59,7 +59,11 @@
       loginForm.reset();
       await showDash();
     } catch (err) {
-      loginError.textContent = "Неверный логин или пароль.";
+      loginError.textContent = err.message === "network"
+        ? "Нет связи с сервером. Проверьте интернет и попробуйте ещё раз."
+        : err.message === "no-profile"
+          ? "Аккаунт не привязан к мастеру. Обратитесь к владельцу барбершопа."
+          : "Неверный логин или пароль.";
       pass.value = "";
       pass.focus();
     }
@@ -96,7 +100,7 @@
     }
     renderNotify();
 
-    seen = new Set((await D.getVisibleBookings()).map((e) => e.id));
+    seen = new Set((await D.getVisibleBookings().catch(() => [])).map((e) => e.id));
     await render();
   }
 
@@ -105,9 +109,14 @@
     if (!s) return;
     $("#dashTitle").textContent = view.barber === ALL ? "Все мастера" : D.barberName(view.barber);
     if (s.role === "owner") renderTabs();
-    await renderDays();
-    if (view.barber === ALL) await renderOverview();
-    else await renderBarberDay();
+    try {
+      await renderDays();
+      if (view.barber === ALL) await renderOverview();
+      else await renderBarberDay();
+    } catch (err) {
+      if (err.message === "auth") { showDash(); return; }
+      scheduleBox.innerHTML = '<p class="schedule__empty">Нет связи с сервером. Расписание обновится, когда появится интернет.</p>';
+    }
   }
 
   function renderTabs() {
@@ -306,7 +315,7 @@
     try {
       await fn();
     } catch (err) {
-      showToast({ title: "Не получилось", text: err.message === "taken" ? "Это время уже занято." : "Попробуйте ещё раз." });
+      showToast({ title: "Не получилось", text: err.message === "taken" ? "Это время уже занято." : err.message === "network" ? "Нет связи с сервером. Проверьте интернет." : "Попробуйте ещё раз." });
     }
     await render();
   }
@@ -316,7 +325,7 @@
      — звуковой сигнал (после нажатия «Включить уведомления»);
      — системное уведомление на экране телефона/компьютера.
        На iPhone — только если кабинет добавлен на экран «Домой».
-     Когда сайт полностью закрыт, уведомления заработают на шаге 2 (push). */
+     Когда кабинет полностью закрыт — следующий шаг (push-уведомления). */
   const NOTIFY_KEY = "skil-notify";
   const notifyBtn = $("#notifyBtn");
   const notifyStatus = $("#notifyStatus");
@@ -399,7 +408,9 @@
       text = "Звук и уведомления в кабинете включены. Чтобы видеть их и на экране устройства, нажмите «Выключить» и снова «Включить», затем «Разрешить».";
     }
     if (on && !audioReady()) text += " Коснитесь экрана один раз, чтобы включить звук.";
-    if (on && D.mode === "demo") text += " Пока кабинет открыт; когда сайт закрыт — после подключения базы.";
+    if (on) text += D.mode === "cloud"
+      ? " Уведомления приходят, пока кабинет открыт или свёрнут. Когда он полностью закрыт — следующим шагом (push)."
+      : " Демо-режим: видны только записи с этого устройства.";
     notifyStatus.textContent = text;
   }
 
@@ -440,7 +451,7 @@
   D.subscribe(async () => {
     const s = D.session();
     if (!s) return;
-    const list = await D.getVisibleBookings();
+    const list = await D.getVisibleBookings().catch(() => []);
     list.filter((e) => !seen.has(e.id)).forEach((e) => {
       seen.add(e.id);
       showToast({
@@ -468,5 +479,5 @@
     return many;
   }
 
-  showDash();
+  D.ready.then(showDash);
 })();
