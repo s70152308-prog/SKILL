@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SKIL BARBERS — барбершоп</title>
+  <meta name="description" content="SKIL BARBERS — премиальный барбершоп. Мужские стрижки, fade, уход за бородой. Онлайн-запись.">
+  <meta name="theme-color" content="#101d16">
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <a class="skip-link" href="#main">Перейти к содержимому</a>
+
+  <!-- ============ ВЕРХНЯЯ ПАНЕЛЬ ============ -->
+  <header class="header" id="header">
+    <div class="container header__inner">
+      <a href="#home" class="logo" aria-label="SKIL BARBERS — на главную">
+        <span class="logo__mark">S</span>
+        <span class="logo__text">SKIL <em>BARBERS</em></span>
+      </a>
+
+      <nav class="nav" id="nav" aria-label="Основная навигация">
+        <ul class="nav__list">
+          <li><a class="nav__link" href="#home">Главная</a></li>
+          <li><a class="nav__link" href="#services">Услуги</a></li>
+          <li><a class="nav__link" href="#masters">Мастера</a></li>
+          <li><a class="nav__link" href="#about">О нас</a></li>
+          <li><a class="nav__link" href="#contacts">Контакты</a></li>
+        </ul>
+        <div class="nav__actions">
+          <button type="button" class="btn btn--ghost" data-open-auth="login">Войти</button>
+          <a href="#booking" class="btn btn--primary" data-open-booking>Записаться</a>
+        </div>
+      </nav>
+
+      <button type="button" class="burger" id="burger" aria-label="Открыть меню" aria-expanded="false" aria-controls="nav">
+        <span></span><span></span><span></span>
+      </button>
+    </div>
+  </header>
+
+  <main id="main">
+
+    <!-- ============ ПЕРВЫЙ ЭКРАН ============ -->
+    <section class="hero" id="home">
+      <!-- ЗАМЕНИТЕ ФОТО: главное фото барбершопа/мастера -->
+      <img class="hero__img media-img"
+           src="https://images.unsplash.com/photo-1585747860715-2ba37e788b70?auto=format&fit=crop&w=2000&q=80"
+           alt="Барбер делает мужскую стрижку в тёплом свете барбершопа">
+      <div class="hero__overlay" aria-hidden="true"></div>
+
+      <div class="container hero__content">
+        <p class="eyebrow reveal">Барбершоп · Мужские стрижки · Уход за бородой</p>
+        <h1 class="hero__title reveal">
+          Твой стиль.<br><em>Твои правила.</em>
+        </h1>
+        <p class="hero__text reveal">
+          Точные стрижки, аккуратная борода и спокойная атмосфера, в которой хочется задержаться.
+          Мы работаем внимательно — чтобы результат выглядел хорошо не только в кресле, но и через две недели.
+        </p>
+        <div class="hero__actions reveal">
+          <a href="#booking" class="btn btn--primary btn--lg" data-open-booking>Записаться онлайн</a>
+          <a href="#services" class="btn btn--line btn--lg">Смотреть услуги</a>
+        </div>
+      </div>
+
+      <a href="#services" class="hero__scroll" aria-label="Прокрутить к услугам">
+        <span>Листайте</span>
+        <i aria-hidden="true"></i>
+      </a>
+    </section>
+
+    <!-- ============ КЛЮЧЕВАЯ ИНФОРМАЦИЯ ============ -->
+    <section class="infobar" aria-label="Ключевая информация">
+      <div class="container infobar__grid">
+        <div class="infobar__item reveal">
+          <span class="infobar__label">Адрес</span>
+          <!-- Адрес: при переезде измените здесь и в разделе «Контакты» -->
+          <span class="infobar__value">г. Душанбе, ул. Айни, 71</span>
+        </div>
+        <div class="infobar__item reveal">
+          <span class="infobar__label">Часы работы</span>
+          <!-- График: при изменении поправьте также WORK_START / WORK_END в script.js -->
+          <span class="infobar__value">Пн–Вс, 10:00–22:00</span>
+        </div>
+        <div class="infobar__item reveal">
+          <span class="infobar__label">Рейтинг</span>
+          <!-- ЗАМЕНИТЕ: реальный рейтинг и источник (например, Google / 2ГИС) -->
+          <span class="infobar__value placeholder">[Рейтинг и источник — указать]</span>
+        </div>
+        <div class="infobar__item infobar__item--cta reveal">
+          <a href="#booking" class="link-arrow" data-open-booking>Выбрать время <span aria-hidden="true">→</span></a>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ УСЛУГИ ============ -->
+    <section class="section services" id="services">
+      <div class="container">
+        <div class="section__head">
+          <p class="eyebrow reveal">Меню услуг</p>
+          <h2 class="section__title reveal">Работа, которую<br><em>видно</em> с первого взгляда</h2>
+          <p class="section__lead reveal">
+            Каждая услуга длится около часа. Цены, отмеченные как «уточнить», будут указаны позже — точную стоимость подскажет мастер.
+          </p>
+        </div>
+
+        <!-- ЗАМЕНИТЕ ФОТО И ДЛИТЕЛЬНОСТЬ: в каждой карточке ниже -->
+        <div class="services__grid">
+
+          <article class="service-card service-card--wide reveal" data-service="Классическая стрижка">
+            <div class="service-card__media">
+              <img class="media-img" loading="lazy"
+                   src="https://images.unsplash.com/photo-1503951914875-452162b0f3f1?auto=format&fit=crop&w=1200&q=80"
+                   alt="Классическая мужская стрижка в барбершопе">
+            </div>
+            <div class="service-card__body">
+              <span class="service-card__num">01</span>
+              <h3 class="service-card__title">Классическая стрижка</h3>
+              <p class="service-card__desc">Аккуратная форма, чистые линии и укладка по типу волос. Основа, к которой возвращаются.</p>
+              <div class="service-card__meta">
+                <span class="service-card__time">Длительность: 1 час</span>
+                <span class="service-card__price">120 <small>сомони</small></span>
+              </div>
+              <button type="button" class="service-card__cta" data-book-service="Классическая стрижка">Записаться</button>
+            </div>
+          </article>
+
+          <article class="service-card reveal" data-service="Стрижка ножницами">
+            <div class="service-card__media">
+              <img class="media-img" loading="lazy"
+                   src="https://images.unsplash.com/photo-1621605815971-fbc98d665033?auto=format&fit=crop&w=1000&q=80"
+                   alt="Барбер работает ножницами и расчёской">
+            </div>
+            <div class="service-card__body">
+              <span class="service-card__num">02</span>
+              <h3 class="service-card__title">Стрижка ножницами</h3>
+              <p class="service-card__desc">Мягкие переходы и естественная текстура — полностью ручная работа.</p>
+              <div class="service-card__meta">
+                <span class="service-card__time">Длительность: 1 час</span>
+                <span class="service-card__price service-card__price--tbd">уточнить</span>
+              </div>
+              <button type="button" class="service-card__cta" data-book-service="Стрижка ножницами">Записаться</button>
+            </div>
+          </article>
+
+          <article class="service-card reveal" data-service="Fade / skin fade">
+            <div class="service-card__media">
+              <img class="media-img" loading="lazy"
+                   src="https://images.unsplash.com/photo-1599351431202-1e0f0137899a?auto=format&fit=crop&w=1000&q=80"
+                   alt="Барбер делает fade машинкой, крупный план">
+            </div>
+            <div class="service-card__body">
+              <span class="service-card__num">03</span>
+              <h3 class="service-card__title">Fade / skin fade</h3>
+              <p class="service-card__desc">Плавный градиент от кожи к длине. Чистая геометрия без резких ступеней.</p>
+              <div class="service-card__meta">
+                <span class="service-card__time">Длительность: 1 час</span>
+                <span class="service-card__price service-card__price--tbd">уточнить</span>
+              </div>
+              <button type="button" class="service-card__cta" data-book-service="Fade / skin fade">Записаться</button>
+            </div>
+          </article>
+
+          <article class="service-card reveal" data-service="Стрижка машинкой">
+            <div class="service-card__media">
+              <img class="media-img" loading="lazy"
+                   src="https://images.unsplash.com/photo-1622286342621-4bd786c2447c?auto=format&fit=crop&w=1000&q=80"
+                   alt="Машинка для стрижки в руке барбера">
+            </div>
+            <div class="service-card__body">
+              <span class="service-card__num">04</span>
+              <h3 class="service-card__title">Стрижка машинкой</h3>
+              <p class="service-card__desc">Быстро, ровно и практично. Короткая форма, которая держится.</p>
+              <div class="service-card__meta">
+                <span class="service-card__time">Длительность: 1 час</span>
+                <span class="service-card__price service-card__price--tbd">уточнить</span>
+              </div>
+              <button type="button" class="service-card__cta" data-book-service="Стрижка машинкой">Записаться</button>
+            </div>
+          </article>
+
+          <article class="service-card reveal" data-service="Моделирование и уход за бородой">
+            <div class="service-card__media">
+              <img class="media-img" loading="lazy"
+                   src="https://images.unsplash.com/photo-1621607512214-68297480165e?auto=format&fit=crop&w=1000&q=80"
+                   alt="Моделирование бороды у барбера">
+            </div>
+            <div class="service-card__body">
+              <span class="service-card__num">05</span>
+              <h3 class="service-card__title">Моделирование и уход за бородой</h3>
+              <p class="service-card__desc">Форма по чертам лица, чёткий контур и уход за кожей под бородой.</p>
+              <div class="service-card__meta">
+                <span class="service-card__time">Длительность: 1 час</span>
+                <span class="service-card__price service-card__price--tbd">уточнить</span>
+              </div>
+              <button type="button" class="service-card__cta" data-book-service="Моделирование и уход за бородой">Записаться</button>
+            </div>
+          </article>
+
+          <article class="service-card reveal" data-service="Чистка лица">
+            <div class="service-card__media">
+              <img class="media-img" loading="lazy"
+                   src="https://images.unsplash.com/photo-1532710093739-9470acff878f?auto=format&fit=crop&w=1000&q=80"
+                   alt="Средства для ухода за кожей лица на деревянной полке">
+            </div>
+            <div class="service-card__body">
+              <span class="service-card__num">06</span>
+              <h3 class="service-card__title">Чистка лица</h3>
+              <p class="service-card__desc">Очищение и свежесть кожи. Спокойная процедура, после которой лицо отдыхает.</p>
+              <div class="service-card__meta">
+                <span class="service-card__time">Длительность: 1 час</span>
+                <span class="service-card__price service-card__price--tbd">уточнить</span>
+              </div>
+              <button type="button" class="service-card__cta" data-book-service="Чистка лица">Записаться</button>
+            </div>
+          </article>
+
+          <article class="service-card service-card--wide service-card--accent reveal" data-service="Комплекс «стрижка + борода»">
+            <div class="service-card__media">
+              <img class="media-img" loading="lazy"
+                   src="https://images.unsplash.com/photo-1605497788044-5a32c7078486?auto=format&fit=crop&w=1200&q=80"
+                   alt="Барбер завершает стрижку и оформление бороды клиента">
+            </div>
+            <div class="service-card__body">
+              <span class="service-card__num">07</span>
+              <h3 class="service-card__title">Комплекс «стрижка + борода»</h3>
+              <p class="service-card__desc">Полный образ за один визит: стрижка и борода, собранные в единый стиль.</p>
+              <div class="service-card__meta">
+                <span class="service-card__time">Длительность: 1 час</span>
+                <span class="service-card__price service-card__price--tbd">уточнить</span>
+              </div>
+              <button type="button" class="service-card__cta" data-book-service="Комплекс «стрижка + борода»">Записаться</button>
+            </div>
+          </article>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ МАСТЕРА ============ -->
+    <section class="section masters" id="masters">
+      <div class="container">
+        <div class="section__head section__head--light">
+          <p class="eyebrow reveal">Команда</p>
+          <h2 class="section__title reveal">Мастера</h2>
+          <p class="section__lead reveal">Выберите мастера при записи — или доверьтесь тому, кто свободен в удобное время.</p>
+        </div>
+
+        <!-- ЗАМЕНИТЕ ФОТО: реальные портреты мастеров -->
+        <div class="masters__grid">
+          <article class="master reveal">
+            <div class="master__photo">
+              <img class="media-img" loading="lazy"
+                   src="https://images.unsplash.com/photo-1567894340315-735d7c361db0?auto=format&fit=crop&w=800&q=80"
+                   alt="Мастер Аслан — фото-заглушка">
+            </div>
+            <h3 class="master__name">Аслан</h3>
+            <button type="button" class="master__book" data-book-master="aslan">Записаться к мастеру</button>
+          </article>
+          <article class="master reveal">
+            <div class="master__photo">
+              <img class="media-img" loading="lazy"
+                   src="https://images.unsplash.com/photo-1534297635766-a262cdcb8ee4?auto=format&fit=crop&w=800&q=80"
+                   alt="Мастер Искандар — фото-заглушка">
+            </div>
+            <h3 class="master__name">Искандар</h3>
+            <button type="button" class="master__book" data-book-master="iskandar">Записаться к мастеру</button>
+          </article>
+          <article class="master reveal">
+            <div class="master__photo">
+              <img class="media-img" loading="lazy"
+                   src="https://images.unsplash.com/photo-1620331311520-246422fd82f9?auto=format&fit=crop&w=800&q=80"
+                   alt="Мастер Акбар — фото-заглушка">
+            </div>
+            <h3 class="master__name">Акбар</h3>
+            <button type="button" class="master__book" data-book-master="akbar">Записаться к мастеру</button>
+          </article>
+          <article class="master reveal">
+            <div class="master__photo">
+              <img class="media-img" loading="lazy"
+                   src="https://images.unsplash.com/photo-1593702288056-7927b442d0fa?auto=format&fit=crop&w=800&q=80"
+                   alt="Мастер Салим — фото-заглушка">
+            </div>
+            <h3 class="master__name">Салим</h3>
+            <button type="button" class="master__book" data-book-master="salim">Записаться к мастеру</button>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ О НАС ============ -->
+    <section class="ritual" id="about">
+      <!-- ЗАМЕНИТЕ ФОТО: интерьер вашего барбершопа -->
+      <img class="ritual__img media-img" loading="lazy"
+           src="https://images.unsplash.com/photo-1512690459411-b9245aed614b?auto=format&fit=crop&w=2000&q=80"
+           alt="Интерьер барбершопа: кресло, зеркало и тёплый свет">
+      <div class="ritual__overlay" aria-hidden="true"></div>
+      <div class="container ritual__content">
+        <p class="eyebrow reveal">О нас</p>
+        <h2 class="ritual__title reveal">Место для<br><em>твоего ритуала</em></h2>
+        <div class="ritual__text reveal">
+          <p>SKIL BARBERS — это кресло, в котором можно выдохнуть. Дерево, кожа, металл и тёплый свет. Без спешки и лишнего шума.</p>
+          <p>Мы делаем мужские стрижки и уход за бородой так, как делали бы для себя: внимательно, честно и с уважением к вашему времени.</p>
+        </div>
+        <div class="ritual__features reveal">
+          <div><strong>Дерево</strong><span>тёплый интерьер</span></div>
+          <div><strong>Кожа</strong><span>удобные кресла</span></div>
+          <div><strong>Металл</strong><span>точный инструмент</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ ОНЛАЙН-ЗАПИСЬ ============ -->
+    <section class="section booking" id="booking">
+      <div class="container booking__inner">
+        <div class="booking__intro">
+          <p class="eyebrow reveal">Онлайн-запись</p>
+          <h2 class="section__title reveal">Запишись<br><em>за минуту</em></h2>
+          <p class="section__lead reveal">Нажмите кнопку — откроется окно записи. Выберите услугу, мастера, удобную дату и свободное время.</p>
+        </div>
+
+        <div class="booking__cta reveal">
+          <ol class="booking__how">
+            <li><span>1</span>Услуга</li>
+            <li><span>2</span>Мастер</li>
+            <li><span>3</span>Дата и время</li>
+            <li><span>4</span>Имя и телефон</li>
+          </ol>
+          <button type="button" class="btn btn--primary btn--lg btn--block" data-open-booking>Записаться онлайн</button>
+          <p class="booking__phone">Или по телефону: <a href="tel:+992979217171">+992 979 21 71 71</a></p>
+        </div>
+
+        <!-- ============ ОКНО ОНЛАЙН-ЗАПИСИ ============ -->
+        <div class="modal" id="bookingModal" hidden>
+          <div class="modal__backdrop" data-close-modal></div>
+          <div class="modal__dialog modal__dialog--light modal__dialog--wide" role="dialog" aria-modal="true" aria-labelledby="bookingTitle">
+            <button type="button" class="modal__close" data-close-modal aria-label="Закрыть окно записи"></button>
+            <h2 class="modal__title" id="bookingTitle">Онлайн-запись</h2>
+            <p class="demo-note demo-note--modal" role="note" id="bookingModeNote">Демо-режим: записи сохраняются только в этом браузере. После подключения базы их увидят барберы.</p>
+
+        <div class="booking__panel">
+          <ol class="steps" aria-label="Шаги записи">
+            <li class="steps__item is-active" data-step-indicator="1"><span>1</span>Услуга</li>
+            <li class="steps__item" data-step-indicator="2"><span>2</span>Мастер</li>
+            <li class="steps__item" data-step-indicator="3"><span>3</span>Время</li>
+            <li class="steps__item" data-step-indicator="4"><span>4</span>Контакты</li>
+          </ol>
+
+          <form class="booking-form" id="bookingForm" novalidate>
+            <!-- Шаг 1 -->
+            <fieldset class="booking-step is-active" data-step="1">
+              <legend class="booking-step__title">Выберите услугу</legend>
+              <div class="choice-list" id="serviceChoices"></div>
+              <p class="field-error" data-error="service" aria-live="polite"></p>
+            </fieldset>
+
+            <!-- Шаг 2 -->
+            <fieldset class="booking-step" data-step="2">
+              <legend class="booking-step__title">Выберите мастера</legend>
+              <div class="choice-list choice-list--grid" id="masterChoices"></div>
+              <p class="field-error" data-error="master" aria-live="polite"></p>
+            </fieldset>
+
+            <!-- Шаг 3 -->
+            <fieldset class="booking-step" data-step="3">
+              <legend class="booking-step__title">Дата и свободное время</legend>
+              <div class="field">
+                <label class="field__label" for="bookingDate">Дата</label>
+                <input class="field__input" type="date" id="bookingDate" name="date" required>
+              </div>
+              <p class="field__label" id="slotsLabel">Свободное время <span class="slots__legend">каждая услуга — 1 час</span></p>
+              <div class="slots" id="timeSlots" role="radiogroup" aria-labelledby="slotsLabel">
+                <p class="slots__empty">Сначала выберите дату.</p>
+              </div>
+              <p class="field-error" data-error="datetime" aria-live="polite"></p>
+            </fieldset>
+
+            <!-- Шаг 4 -->
+            <fieldset class="booking-step" data-step="4">
+              <legend class="booking-step__title">Ваши контакты</legend>
+              <div class="field">
+                <label class="field__label" for="bookingName">Имя</label>
+                <input class="field__input" type="text" id="bookingName" name="name" autocomplete="name" placeholder="Как к вам обращаться" required>
+                <p class="field-error" data-error="name" aria-live="polite"></p>
+              </div>
+              <div class="field">
+                <label class="field__label" for="bookingPhone">Телефон</label>
+                <input class="field__input" type="tel" id="bookingPhone" name="phone" autocomplete="tel" placeholder="+992 __ ___ __ __" required>
+                <p class="field-error" data-error="phone" aria-live="polite"></p>
+              </div>
+              <div class="summary" id="bookingSummary" aria-live="polite"></div>
+            </fieldset>
+
+            <div class="booking-form__nav">
+              <button type="button" class="btn btn--line-dark" id="prevStep" hidden>Назад</button>
+              <button type="button" class="btn btn--primary" id="nextStep">Далее</button>
+              <button type="submit" class="btn btn--primary" id="submitBooking" hidden>Подтвердить запись</button>
+            </div>
+          </form>
+
+          <!-- Экран подтверждения -->
+          <div class="confirm" id="bookingConfirm" hidden tabindex="-1">
+            <span class="confirm__mark" aria-hidden="true"></span>
+            <h3 class="confirm__title">Запись оформлена</h3>
+            <p class="confirm__demo" id="confirmNote">Время закреплено за вами и стало занятым для других клиентов. Демо-режим: запись видна только в этом браузере. Если планы изменятся — позвоните: +992 979 21 71 71.</p>
+            <dl class="confirm__list" id="confirmList"></dl>
+            <button type="button" class="btn btn--line-dark" id="newBooking">Новая запись</button>
+          </div>
+        </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ КОНТАКТЫ ============ -->
+    <section class="section contacts" id="contacts">
+      <div class="container contacts__grid">
+        <div>
+          <p class="eyebrow reveal">Контакты</p>
+          <h2 class="section__title reveal">Ждём<br><em>в кресле</em></h2>
+        </div>
+        <dl class="contacts__list">
+          <div class="reveal">
+            <dt>Адрес</dt>
+            <dd>г. Душанбе, ул. Айни, 71</dd>
+          </div>
+          <div class="reveal">
+            <dt>Телефон</dt>
+            <dd><a href="tel:+992979217171">+992 979 21 71 71</a></dd>
+          </div>
+          <div class="reveal">
+            <dt>Instagram</dt>
+            <dd><a href="https://instagram.com/skill.barbers" target="_blank" rel="noopener">@skill.barbers</a></dd>
+          </div>
+          <div class="reveal">
+            <dt>График работы</dt>
+            <dd>Ежедневно, 10:00–22:00</dd>
+          </div>
+        </dl>
+      </div>
+    </section>
+  </main>
+
+  <!-- ============ ПОДВАЛ ============ -->
+  <footer class="footer">
+    <div class="container footer__inner">
+      <a href="#home" class="logo logo--footer" aria-label="SKIL BARBERS — наверх">
+        <span class="logo__mark">S</span>
+        <span class="logo__text">SKIL <em>BARBERS</em></span>
+      </a>
+      <nav class="footer__nav" aria-label="Навигация в подвале">
+        <a href="#services">Услуги</a>
+        <a href="#masters">Мастера</a>
+        <a href="#about">О нас</a>
+        <a href="#booking">Запись</a>
+        <a href="#contacts">Контакты</a>
+        <a href="barber.html">Вход для барберов</a>
+      </nav>
+      <p class="footer__copy">© <span id="year"></span> SKIL BARBERS. Все права защищены.</p>
+    </div>
+  </footer>
+
+  <!-- ============ МОДАЛЬНОЕ ОКНО: ВХОД / РЕГИСТРАЦИЯ ============ -->
+  <div class="modal" id="authModal" hidden>
+    <div class="modal__backdrop" data-close-modal></div>
+    <div class="modal__dialog" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+      <button type="button" class="modal__close" data-close-modal aria-label="Закрыть окно"></button>
+      <h2 class="modal__title" id="authTitle">Личный кабинет</h2>
+
+      <div class="tabs" role="tablist" aria-label="Вход или регистрация">
+        <button type="button" class="tabs__btn is-active" role="tab" id="tab-login" aria-controls="panel-login" aria-selected="true" data-tab="login">Войти</button>
+        <button type="button" class="tabs__btn" role="tab" id="tab-register" aria-controls="panel-register" aria-selected="false" data-tab="register" tabindex="-1">Регистрация</button>
+      </div>
+
+      <p class="demo-note demo-note--dark">Личный кабинет клиента пока демонстрационный: данные не отправляются на сервер. Записаться можно и без регистрации.</p>
+      <a class="barber-link" href="barber.html">Вы барбер? Вход в кабинет мастера →</a>
+
+      <form class="auth-form" id="panel-login" role="tabpanel" aria-labelledby="tab-login" novalidate>
+        <div class="field">
+          <label class="field__label" for="loginPhone">Телефон</label>
+          <input class="field__input" type="tel" id="loginPhone" name="phone" autocomplete="tel" placeholder="+992 __ ___ __ __" required>
+          <p class="field-error" aria-live="polite"></p>
+        </div>
+        <div class="field">
+          <label class="field__label" for="loginPassword">Пароль</label>
+          <input class="field__input" type="password" id="loginPassword" name="password" autocomplete="current-password" required minlength="6">
+          <p class="field-error" aria-live="polite"></p>
+        </div>
+        <button type="submit" class="btn btn--primary btn--block">Войти</button>
+        <p class="auth-form__result" aria-live="polite"></p>
+      </form>
+
+      <form class="auth-form" id="panel-register" role="tabpanel" aria-labelledby="tab-register" novalidate hidden>
+        <div class="field">
+          <label class="field__label" for="regName">Имя</label>
+          <input class="field__input" type="text" id="regName" name="name" autocomplete="name" required>
+          <p class="field-error" aria-live="polite"></p>
+        </div>
+        <div class="field">
+          <label class="field__label" for="regPhone">Телефон</label>
+          <input class="field__input" type="tel" id="regPhone" name="phone" autocomplete="tel" placeholder="+992 __ ___ __ __" required>
+          <p class="field-error" aria-live="polite"></p>
+        </div>
+        <div class="field">
+          <label class="field__label" for="regPassword">Пароль</label>
+          <input class="field__input" type="password" id="regPassword" name="password" autocomplete="new-password" required minlength="6">
+          <p class="field__hint">Не меньше 6 символов</p>
+          <p class="field-error" aria-live="polite"></p>
+        </div>
+        <button type="submit" class="btn btn--primary btn--block">Зарегистрироваться</button>
+        <p class="auth-form__result" aria-live="polite"></p>
+      </form>
+    </div>
+  </div>
+
+  <script src="data.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>

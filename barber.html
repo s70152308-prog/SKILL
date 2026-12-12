@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Кабинет барбера — SKIL BARBERS</title>
+  <meta name="robots" content="noindex">
+  <!-- Установка на экран «Домой»: значок и название -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#101d16">
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Skil Barbers">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="cabinet">
+
+  <header class="header is-scrolled">
+    <div class="container header__inner">
+      <a href="index.html" class="logo" aria-label="SKIL BARBERS — на сайт">
+        <span class="logo__mark">S</span>
+        <span class="logo__text">SKIL <em>BARBERS</em></span>
+      </a>
+      <div class="cabinet__actions">
+        <a href="index.html" class="btn btn--ghost">На сайт</a>
+        <button type="button" class="btn btn--primary" id="logoutBtn" hidden>Выйти</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="cabinet__main">
+
+    <!-- ============ ВХОД ============ -->
+    <section class="login" id="loginView" aria-labelledby="loginTitle">
+      <div class="login__card">
+        <p class="eyebrow">Только для мастеров</p>
+        <h1 class="login__title" id="loginTitle">Вход в кабинет</h1>
+        <p class="login__lead">Здесь барбер видит свои записи и может отметить время, когда он занят.</p>
+
+        <form class="login__form" id="loginForm" novalidate>
+          <div class="field">
+            <label class="field__label" for="loginName">Логин</label>
+            <input class="field__input" type="text" id="loginName" name="login" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+            <p class="field-error" aria-live="polite"></p>
+          </div>
+          <div class="field">
+            <label class="field__label" for="loginPass">Пароль</label>
+            <input class="field__input" type="password" id="loginPass" name="password" autocomplete="current-password" required>
+            <p class="field-error" aria-live="polite"></p>
+          </div>
+          <p class="field-error login__error" id="loginError" aria-live="polite"></p>
+          <button type="submit" class="btn btn--primary btn--block btn--lg">Войти</button>
+        </form>
+
+        <p class="login__help">Забыли пароль? Обратитесь к владельцу барбершопа.</p>
+      </div>
+    </section>
+
+    <!-- ============ КАБИНЕТ ============ -->
+    <section class="dash" id="dashView" hidden aria-labelledby="dashTitle">
+      <div class="container">
+        <div class="dash__head">
+          <div>
+            <p class="eyebrow" id="dashRole">Кабинет барбера</p>
+            <h1 class="dash__title" id="dashTitle">—</h1>
+          </div>
+        </div>
+
+        <!-- Уведомления о новых записях -->
+        <div class="notify" id="notifyPanel">
+          <div class="notify__text">
+            <strong class="notify__title">Уведомления о новых записях</strong>
+            <p class="notify__status" id="notifyStatus" aria-live="polite"></p>
+          </div>
+          <div class="notify__actions">
+            <button type="button" class="btn btn--primary" id="notifyBtn">Включить уведомления</button>
+            <button type="button" class="sbtn" id="soundTestBtn">Проверить звук</button>
+          </div>
+        </div>
+
+        <!-- Владелец: переключение между мастерами -->
+        <div class="dash__tabs" id="barberTabs" role="tablist" aria-label="Мастер" hidden></div>
+
+        <!-- Дни -->
+        <div class="days" id="days" role="tablist" aria-label="День"></div>
+
+        <div class="dash__stats" id="stats" aria-live="polite"></div>
+        <div id="schedule"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Уведомления о новых записях -->
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+
+  <script src="data.js"></script>
+  <script src="barber.js"></script>
+</body>
+</html>
