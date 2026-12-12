@@ -263,6 +263,22 @@
         const { error } = await sb.from("entries").delete().eq("id", id);
         if (error) fail(error);
         checkVersion();
+      },
+
+      /* ---------- Push-уведомления на этот телефон ---------- */
+      vapidPublicKey: cfg.vapidPublicKey || "",
+      async savePush(sub) {
+        requireSession();
+        const j = sub.toJSON ? sub.toJSON() : sub;
+        const { error } = await sb.rpc("save_push_subscription", {
+          p_endpoint: j.endpoint, p_p256dh: j.keys && j.keys.p256dh, p_auth: j.keys && j.keys.auth
+        });
+        if (error) fail(error);
+      },
+      async removePush(endpoint) {
+        if (!current) return;
+        const { error } = await sb.rpc("delete_push_subscription", { p_endpoint: endpoint });
+        if (error) fail(error);
       }
     };
   }
@@ -395,7 +411,10 @@
       console.error("SKIL BARBERS: не загрузилась библиотека Supabase.");
       backend = createOffline();
     } else {
-      backend = createCloud({ supabaseUrl: String(cfg.supabaseUrl).trim(), supabaseKey: key, loginDomain: cfg.loginDomain, loginEmail: cfg.loginEmail });
+      backend = createCloud({
+        supabaseUrl: String(cfg.supabaseUrl).trim(), supabaseKey: key,
+        loginDomain: cfg.loginDomain, loginEmail: cfg.loginEmail, vapidPublicKey: cfg.vapidPublicKey
+      });
     }
   } else {
     backend = createDemo();

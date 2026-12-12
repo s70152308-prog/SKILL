@@ -96,6 +96,7 @@ grant select on public.barbers to anon, authenticated;
 grant select on public.staff to authenticated;
 grant select, insert, delete on public.entries to authenticated;
 grant execute on function public.can_manage(text) to authenticated;
+grant all on public.barbers, public.staff, public.entries to service_role;
 
 -- Посетители сайта не видят таблицы напрямую (там имена и телефоны)
 revoke all on public.entries from anon;

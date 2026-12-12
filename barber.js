@@ -73,7 +73,8 @@
     loginError.textContent = "";
   }));
 
-  logoutBtn.addEventListener("click", () => {
+  logoutBtn.addEventListener("click", async () => {
+    await disablePush(false); // этот телефон больше не получает уведомления этого мастера
     D.logout();
     view.barber = null;
     view.date = D.localISO();
@@ -99,6 +100,7 @@
       tabsBox.hidden = true;
     }
     renderNotify();
+    if (notifyOn()) enablePush(); // привязать уведомления телефона к вошедшему мастеру
 
     seen = new Set((await D.getVisibleBookings().catch(() => [])).map((e) => e.id));
     await render();
@@ -325,7 +327,7 @@
      — звуковой сигнал (после нажатия «Включить уведомления»);
      — системное уведомление на экране телефона/компьютера.
        На iPhone — только если кабинет добавлен на экран «Домой».
-     Когда кабинет полностью закрыт — следующий шаг (push-уведомления). */
+     Когда кабинет закрыт — push (см. ниже). */
   const NOTIFY_KEY = "skil-notify";
   const notifyBtn = $("#notifyBtn");
   const notifyStatus = $("#notifyStatus");
@@ -378,6 +380,51 @@
     });
   }
 
+  /* ---------- Push: уведомления, когда кабинет закрыт ----------
+     Телефон подписывается на push, подписка хранится в Supabase.
+     При новой записи сервер (Edge Function notify-booking) шлёт push
+     мастеру и владельцу. На iPhone — только с экрана «Домой», iOS 16.4+. */
+  const swAllowed = location.protocol === "https:" || location.hostname === "localhost";
+  const canPush = () => D.mode === "cloud" && Boolean(D.vapidPublicKey) && swAllowed &&
+    "serviceWorker" in navigator && "PushManager" in window && hasSystemNotify;
+  let pushActive = false;
+
+  function keyBytes(b64) {
+    const pad = "=".repeat((4 - (b64.length % 4)) % 4);
+    const raw = atob((b64 + pad).replace(/-/g, "+").replace(/_/g, "/"));
+    return Uint8Array.from(raw, (c) => c.charCodeAt(0));
+  }
+
+  async function enablePush() {
+    if (!canPush() || Notification.permission !== "granted" || !D.session()) return false;
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) {
+        sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(D.vapidPublicKey) });
+      }
+      await D.savePush(sub);
+      pushActive = true;
+    } catch (e) {
+      pushActive = false;
+      console.warn("SKIL BARBERS: push не подключился", e);
+    }
+    renderNotify();
+    return pushActive;
+  }
+
+  async function disablePush(unsubscribe) {
+    pushActive = false;
+    if (!canPush()) return;
+    try {
+      const reg = await navigator.serviceWorker.getRegistration();
+      const sub = reg && await reg.pushManager.getSubscription();
+      if (!sub) return;
+      await D.removePush(sub.endpoint).catch(() => {});
+      if (unsubscribe) await sub.unsubscribe();
+    } catch (e) { /* ничего */ }
+  }
+
   async function systemNotify(title, body) {
     if (!hasSystemNotify || Notification.permission !== "granted") return;
     const options = { body, icon: "icons/icon-192.png", badge: "icons/icon-192.png", tag: "skil-" + Date.now() };
@@ -396,8 +443,11 @@
     let text;
     if (!on) {
       text = "Выключено. Нажмите кнопку, чтобы слышать сигнал и видеть уведомления о новых записях.";
+    } else if (pushActive) {
+      text = "Включено. Уведомления о новых записях приходят на этот телефон, даже когда кабинет закрыт. Пока кабинет открыт — ещё и звук с уведомлением в углу.";
     } else if (hasSystemNotify && Notification.permission === "granted") {
-      text = "Включено: звуковой сигнал, уведомление в углу кабинета и на экране устройства.";
+      text = "Включено: звуковой сигнал, уведомление в углу кабинета и на экране устройства, пока кабинет открыт или свёрнут.";
+      if (canPush()) text += " Уведомления при закрытом кабинете подключаются… Если эта надпись не меняется, нажмите «Выключить» и снова «Включить».";
     } else if (hasSystemNotify && Notification.permission === "denied") {
       text = "Звук и уведомления в кабинете включены. Уведомления на экране запрещены — разрешите их для этого сайта в настройках браузера.";
     } else if (isIOS && !isStandalone) {
@@ -408,14 +458,17 @@
       text = "Звук и уведомления в кабинете включены. Чтобы видеть их и на экране устройства, нажмите «Выключить» и снова «Включить», затем «Разрешить».";
     }
     if (on && !audioReady()) text += " Коснитесь экрана один раз, чтобы включить звук.";
-    if (on) text += D.mode === "cloud"
-      ? " Уведомления приходят, пока кабинет открыт или свёрнут. Когда он полностью закрыт — следующим шагом (push)."
-      : " Демо-режим: видны только записи с этого устройства.";
+    if (on && D.mode !== "cloud") text += " Демо-режим: видны только записи с этого устройства.";
     notifyStatus.textContent = text;
   }
 
   notifyBtn.addEventListener("click", async () => {
-    if (notifyOn()) { setNotify(false); renderNotify(); return; }
+    if (notifyOn()) {
+      setNotify(false);
+      await disablePush(true);
+      renderNotify();
+      return;
+    }
     unlockAudio();
     setNotify(true);
     if (hasSystemNotify && Notification.permission === "default") {
@@ -425,6 +478,7 @@
     showToast({ title: "Уведомления включены", text: "Так будет выглядеть уведомление о новой записи." });
     systemNotify("Уведомления включены", "Так будут выглядеть уведомления о новых записях SKIL BARBERS.");
     renderNotify();
+    await enablePush();
   });
 
   soundTestBtn.addEventListener("click", () => {
@@ -462,8 +516,9 @@
       });
       if (notifyOn()) {
         chime();
-        // На экране устройства: на телефоне всегда, на компьютере — если вкладка свёрнута
-        if (isTouch || document.hidden) {
+        // На экране устройства: на телефоне всегда, на компьютере — если вкладка свёрнута.
+        // Если подключён push, системное уведомление пришлёт сервер — второе не показываем.
+        if (!pushActive && (isTouch || document.hidden)) {
           systemNotify("Новая запись — " + D.barberName(e.barberId),
             `${dayLong(e.date)}, ${e.time}–${endTime(e)}\n${e.service}\n${e.name}, ${e.phone}`);
         }

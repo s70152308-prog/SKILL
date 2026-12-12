@@ -20,5 +20,8 @@ window.SKIL_CONFIG = {
 
   // Как короткий логин превращается в email аккаунта в Supabase:
   // мастер вводит «aslan» → входит как aslan.barber@gmail.com
-  loginEmail: "{login}.barber@gmail.com"
+  loginEmail: "{login}.barber@gmail.com",
+
+  // Публичный ключ push-уведомлений (не секретный; секретная пара — только в Supabase → Edge Functions → Secrets)
+  vapidPublicKey: "BOJk30m_O1UmLI7Br0LYyl8EMh-FFbgcZ9KaPnyu_PSaKmCvyPGn9LPZLIQtMBE0DfhvgkOzWlrPr7e2cIO9E_M"
 };
