@@ -366,10 +366,19 @@
       $("#loginPass").value = "";
       await start();
     } catch (err) {
-      loginError.textContent = err.message === "network" ? "Нет связи с сервером. Проверьте интернет." : "Неверный логин или код.";
-      $("#loginPass").value = "";
+      loginError.textContent = err.message === "network" ? "Нет связи с сервером. Проверьте интернет."
+        : err.message === "no-profile" ? "Этот аккаунт не привязан к барбершопу. Проверьте логин: для админки — admin."
+        : "Неверный логин или код. Логин — admin, код — пароль владельца. Нажмите «Показать», чтобы проверить код.";
       $("#loginPass").focus();
     }
+  });
+  // Показать/скрыть код — на телефоне легко ошибиться в невидимом пароле
+  $("#passEye").addEventListener("click", () => {
+    const inp = $("#loginPass");
+    const show = inp.type === "password";
+    inp.type = show ? "text" : "password";
+    $("#passEye").textContent = show ? "Скрыть" : "Показать";
+    $("#passEye").setAttribute("aria-pressed", String(show));
   });
   $("#logoutBtn").addEventListener("click", () => { D.logout(); showLogin(); });
 
@@ -389,8 +398,10 @@
     const s = D.session();
     if (!s) { showLogin(); return; }
     if (s.role !== "owner") {
-      D.logout();
-      showLogin("Нет доступа: админ-панель только для владельца. Мастера входят в «Кабинет барбера».");
+      // На этом телефоне уже вошёл мастер (например, в кабинет). Его не выкидываем —
+      // просто просим войти как администратор.
+      showLogin(`Сейчас на этом устройстве вошёл мастер (${D.barberName(s.barberId) || s.login}). Чтобы открыть админку, введите логин admin и код владельца.`);
+      $("#loginName").value = "admin";
       return;
     }
     $("#loginView").hidden = true;

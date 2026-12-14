@@ -30,12 +30,15 @@
       <form class="login__form" id="loginForm" novalidate>
         <div class="field">
           <label class="field__label" for="loginName">Логин</label>
-          <input class="field__input" type="text" id="loginName" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="admin" required>
+          <input class="field__input" type="text" id="loginName" value="admin" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" required>
           <p class="field-error" aria-live="polite"></p>
         </div>
         <div class="field">
           <label class="field__label" for="loginPass">Код</label>
-          <input class="field__input" type="password" id="loginPass" autocomplete="current-password" required>
+          <span class="pass-wrap">
+            <input class="field__input" type="password" id="loginPass" autocomplete="current-password" autocapitalize="none" autocorrect="off" required>
+            <button type="button" class="pass-eye" id="passEye" aria-pressed="false">Показать</button>
+          </span>
           <p class="field-error" aria-live="polite"></p>
         </div>
         <p class="field-error login__error" id="loginError" aria-live="polite"></p>

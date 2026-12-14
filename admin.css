@@ -738,3 +738,21 @@ textarea.field__input { font-family: var(--font-sans); }
 .svc-table .svc-price { width: 100px; }
 .svc-table .svc-sort { width: 64px; }
 .svc-table td { padding: 8px 8px; }
+
+/* Вход: показать/скрыть код */
+.pass-wrap { position: relative; display: block; }
+.pass-wrap .field__input { padding-right: 104px; }
+.pass-eye {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  transform: translateY(-50%);
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--line-dark);
+  border-radius: var(--radius);
+  background: #fff;
+  color: var(--ink);
+  font: 600 13px var(--font-sans);
+  cursor: pointer;
+}
