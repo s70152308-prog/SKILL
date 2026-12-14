@@ -329,14 +329,41 @@
 
   // Генерация карточек выбора
   const serviceChoices = $("#serviceChoices");
-  SERVICES.forEach((s, i) => {
-    const label = document.createElement("label");
-    label.className = "choice";
-    label.innerHTML = `
-      <input type="radio" name="service" value="${s.name}" id="svc-${i}">
-      <span class="choice__name">${s.name}</span>
-      <span class="choice__price">${s.price}</span>`;
-    serviceChoices.appendChild(label);
+  const escHtml = (s) => String(s).replace(/[&<>"']/g, (c) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  function renderServiceChoices() {
+    serviceChoices.innerHTML = "";
+    SERVICES.forEach((s, i) => {
+      const label = document.createElement("label");
+      label.className = "choice";
+      label.innerHTML = `
+        <input type="radio" name="service" value="${escHtml(s.name)}" id="svc-${i}">
+        <span class="choice__name">${escHtml(s.name)}</span>
+        <span class="choice__price">${escHtml(s.price)}</span>`;
+      if (s.name === state.service) label.querySelector("input").checked = true;
+      serviceChoices.appendChild(label);
+    });
+    if (state.service && !SERVICES.some((s) => s.name === state.service)) state.service = "";
+  }
+  renderServiceChoices();
+
+  // Цены и длительность из админки: обновляем карточки услуг и список в окне записи.
+  // Выключенную в админке услугу на сайте не показываем.
+  D.servicesReady.then(() => {
+    renderServiceChoices();
+    $$(".service-card[data-service]").forEach((card) => {
+      const s = SERVICES.find((x) => x.name === card.dataset.service);
+      if (!s) { card.hidden = true; return; }
+      const priceEl = $(".service-card__price", card);
+      const timeEl = $(".service-card__time", card);
+      if (priceEl) {
+        priceEl.classList.toggle("service-card__price--tbd", s.priceValue == null && s.price === "уточнить");
+        priceEl.innerHTML = s.price === "уточнить"
+          ? "уточнить"
+          : escHtml(s.price).replace(/\s*сомони$/, " <small>сомони</small>");
+      }
+      if (timeEl) timeEl.textContent = "Длительность: " + D.formatDuration(s.duration);
+    });
   });
 
   const masterChoices = $("#masterChoices");

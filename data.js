@@ -81,9 +81,32 @@
   const listeners = [];
   const notify = () => listeners.forEach((cb) => { try { cb(); } catch (e) { /* ошибка в обработчике */ } });
 
+  // Цена и длительность для показа: 120 → «120 сомони», пусто → «уточнить»; 90 → «1 ч 30 мин»
+  function formatPrice(v) {
+    if (v === null || v === undefined || v === "") return "уточнить";
+    return Number(v).toLocaleString("ru-RU", { maximumFractionDigits: 2 }) + " сомони";
+  }
+  function formatDuration(min) {
+    const h = Math.floor(min / 60), m = min % 60;
+    if (!h) return m + " мин";
+    const hours = h === 1 ? "1 час" : h < 5 ? h + " часа" : h + " часов";
+    return m ? h + " ч " + m + " мин" : hours;
+  }
+  // Заменить список услуг (из базы), не меняя сам массив — на него ссылаются другие файлы
+  function applyServices(rows) {
+    const list = rows.filter((r) => r.active !== false).map((r) => ({
+      id: r.id, name: r.name, price: formatPrice(r.price),
+      priceValue: r.price === null || r.price === undefined ? null : Number(r.price),
+      duration: r.duration || SLOT_STEP
+    }));
+    if (!list.length) return;
+    SERVICES.splice(0, SERVICES.length, ...list);
+  }
+
   const common = {
     BARBERS, SERVICES, HOURS, SLOT_STEP,
     toMin, toTime, localISO, slotTimes, barberName, serviceDuration, isSlotFree, isPast,
+    formatPrice, formatDuration,
     /* Подписка на изменения (новые записи, отметки «занято») */
     subscribe(cb) { listeners.push(cb); startWatching(); }
   };
@@ -112,8 +135,25 @@
       name: r.client_name || "",
       phone: r.client_phone || "",
       note: r.note || "",
+      status: r.status || "booked",
+      price: r.price === null || r.price === undefined ? null : Number(r.price),
+      discount: r.discount || 0,
+      payMethod: r.pay_method || null,
+      source: r.source || "site",
       createdAt: Date.parse(r.created_at) || 0
     });
+
+    // Поля записи из админки → столбцы базы
+    function toRow(e) {
+      const map = {
+        type: "type", barberId: "barber_id", date: "day", time: "start_time", duration: "duration",
+        service: "service", name: "client_name", phone: "client_phone", note: "note", status: "status", price: "price",
+        discount: "discount", payMethod: "pay_method"
+      };
+      const row = {};
+      Object.keys(map).forEach((k) => { if (e[k] !== undefined) row[map[k]] = e[k]; });
+      return row;
+    }
 
     // Перевод ошибок базы в понятные коды: taken / limit / invalid / forbidden / network
     function fail(error) {
@@ -175,9 +215,18 @@
       });
     })();
 
+    // Услуги и цены из базы (админ меняет их в админке). Нет таблицы или сети — остаются из этого файла.
+    const servicesReady = (async () => {
+      try {
+        const { data, error } = await sb.from("services").select("*").order("sort");
+        if (!error && data) applyServices(data);
+      } catch (e) { /* остаются услуги по умолчанию */ }
+    })();
+
     return {
       mode: "cloud",
       ready,
+      servicesReady,
 
       async getDay(date) {
         const { data, error } = await sb.rpc("get_day", { p_day: date });
@@ -201,7 +250,8 @@
 
       /* ---------- Вход барбера / владельца ---------- */
       async login(login, password) {
-        const name = login.trim().toLowerCase();
+        let name = login.trim().toLowerCase();
+        if (name === "admin") name = "owner"; // вход в админку: admin + код владельца
         const email = name.includes("@") ? name
           : cfg.loginEmail ? cfg.loginEmail.replace("{login}", name)
           : name + "@" + (cfg.loginDomain || "skil-barbers.local");
@@ -279,6 +329,108 @@
         if (!current) return;
         const { error } = await sb.rpc("delete_push_subscription", { p_endpoint: endpoint });
         if (error) fail(error);
+      },
+
+      /* =========== АДМИН-ПАНЕЛЬ (только владелец) =========== */
+
+      // Все записи и отметки за период (включительно)
+      async listEntries(from, to) {
+        requireSession();
+        const { data, error } = await sb.from("entries").select("*")
+          .gte("day", from).lte("day", to).order("day").order("start_time");
+        if (error) fail(error);
+        return (data || []).map(fromRow);
+      },
+      async addEntry(e) {
+        requireSession();
+        const row = Object.assign(toRow(e), { source: "admin" });
+        const { error } = await sb.from("entries").insert(row);
+        if (error) fail(error);
+        checkVersion();
+      },
+      async updateEntry(id, patch) {
+        requireSession();
+        const { error } = await sb.from("entries").update(toRow(patch)).eq("id", id);
+        if (error) fail(error);
+        checkVersion();
+      },
+
+      // Услуги: all=true — вместе с выключенными
+      async getServices(all) {
+        let q = sb.from("services").select("*").order("sort").order("id");
+        if (!all) q = q.eq("active", true);
+        const { data, error } = await q;
+        if (error) fail(error);
+        return data || [];
+      },
+      async saveService(s) {
+        requireSession();
+        const row = { name: s.name, price: s.price, duration: s.duration, sort: s.sort, active: s.active };
+        if (s.category) row.category = s.category;
+        const { error } = s.id
+          ? await sb.from("services").update(row).eq("id", s.id)
+          : await sb.from("services").insert(row);
+        if (error) fail(error.code === "23505" ? { message: "invalid" } : error);
+        const fresh = await sb.from("services").select("*").order("sort");
+        if (!fresh.error && fresh.data) applyServices(fresh.data);
+      },
+      async deleteService(id) {
+        requireSession();
+        const { error } = await sb.from("services").delete().eq("id", id);
+        if (error) fail(error);
+      },
+
+      // Заметки о клиентах (ключ — цифры телефона)
+      async getClientNotes() {
+        requireSession();
+        const { data, error } = await sb.from("client_notes").select("phone, note");
+        if (error) fail(error);
+        const out = {};
+        (data || []).forEach((r) => { out[r.phone] = r.note; });
+        return out;
+      },
+      /* Таблицы админ-системы (склад, финансы, лояльность, графики, настройки).
+         Доступ только у владельца — это проверяет сама база. */
+      db: {
+        async select(table, build) {
+          requireSession();
+          let q = sb.from(table).select("*");
+          if (build) q = build(q);
+          const { data, error } = await q;
+          if (error) fail(error);
+          return data || [];
+        },
+        async insert(table, row) {
+          requireSession();
+          const { error } = await sb.from(table).insert(row);
+          if (error) fail(error.code === "23505" ? { message: "invalid" } : error);
+        },
+        async update(table, match, patch) {
+          requireSession();
+          let q = sb.from(table).update(patch);
+          Object.keys(match).forEach((k) => { q = q.eq(k, match[k]); });
+          const { error } = await q;
+          if (error) fail(error);
+        },
+        async upsert(table, row, onConflict) {
+          requireSession();
+          const { error } = await sb.from(table).upsert(row, { onConflict });
+          if (error) fail(error);
+        },
+        async remove(table, match) {
+          requireSession();
+          let q = sb.from(table).delete();
+          Object.keys(match).forEach((k) => { q = q.eq(k, match[k]); });
+          const { error } = await q;
+          if (error) fail(error);
+        }
+      },
+
+      async saveClientNote(phone, note) {
+        requireSession();
+        const { error } = await sb.from("client_notes")
+          .upsert({ phone, note, updated_at: new Date().toISOString() }, { onConflict: "phone" });
+        if (error) fail(error);
       }
     };
   }
@@ -316,6 +468,7 @@
     const api = {
       mode: "demo",
       ready: Promise.resolve(),
+      servicesReady: Promise.resolve(),
 
       async getDay(date) {
         return load()

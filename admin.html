@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Админ-панель — SKIL BARBERS</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#0b140f">
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="admin.css">
+</head>
+<body class="admin">
+
+  <!-- ============ ВХОД ============ -->
+  <section class="login" id="loginView" aria-labelledby="loginTitle">
+    <div class="login__card">
+      <a href="index.html" class="logo adm-login-logo" aria-label="SKIL BARBERS — на сайт">
+        <span class="logo__mark">S</span>
+        <span class="logo__text">SKIL <em>BARBERS</em></span>
+      </a>
+      <p class="eyebrow">Только для администратора</p>
+      <h1 class="login__title" id="loginTitle">Админ-панель</h1>
+      <p class="login__lead">Журнал записей, клиенты, сотрудники, услуги, товары, финансы и отчёты.</p>
+      <form class="login__form" id="loginForm" novalidate>
+        <div class="field">
+          <label class="field__label" for="loginName">Логин</label>
+          <input class="field__input" type="text" id="loginName" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="admin" required>
+          <p class="field-error" aria-live="polite"></p>
+        </div>
+        <div class="field">
+          <label class="field__label" for="loginPass">Код</label>
+          <input class="field__input" type="password" id="loginPass" autocomplete="current-password" required>
+          <p class="field-error" aria-live="polite"></p>
+        </div>
+        <p class="field-error login__error" id="loginError" aria-live="polite"></p>
+        <button type="submit" class="btn btn--primary btn--block btn--lg">Войти</button>
+      </form>
+      <p class="login__help" id="loginHelp">Вход только для владельца барбершопа.</p>
+    </div>
+  </section>
+
+  <!-- ============ ПАНЕЛЬ ============ -->
+  <div class="app" id="appView" hidden>
+    <aside class="side" id="side" aria-label="Меню админ-панели">
+      <div class="side__brand">
+        <span class="logo__mark">S</span>
+        <span class="side__name">SKIL BARBERS</span>
+      </div>
+      <nav class="side__nav" id="sideNav"></nav>
+      <div class="side__user">
+        <span><strong>Администратор</strong><br><a href="index.html">Открыть сайт</a></span>
+        <button type="button" class="side__logout" id="logoutBtn" aria-label="Выйти" title="Выйти">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M9 8l-4 4 4 4M5 12h11"/></svg>
+        </button>
+      </div>
+      <button type="button" class="side__journal" data-page="journal">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>
+        Журнал записи
+      </button>
+    </aside>
+    <div class="side-backdrop" id="sideBackdrop"></div>
+
+    <main class="main">
+      <header class="page-head">
+        <button type="button" class="burger" id="burger" aria-label="Меню" aria-controls="side" aria-expanded="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+        <div class="page-head__text">
+          <h1 class="page-head__title" id="pageTitle">—</h1>
+          <p class="page-head__crumb" id="pageCrumb"></p>
+        </div>
+        <div class="page-head__actions" id="pageActions"></div>
+      </header>
+      <div class="page" id="page" aria-live="polite"></div>
+    </main>
+  </div>
+
+  <!-- Окна -->
+  <dialog class="adm-dialog" id="entryDialog" aria-labelledby="entryDialogTitle">
+    <form method="dialog" class="adm-dialog__close-form"><button class="adm-dialog__close" aria-label="Закрыть">×</button></form>
+    <div id="entryDialogBody"></div>
+  </dialog>
+  <dialog class="adm-dialog adm-dialog--wide" id="clientDialog" aria-labelledby="clientDialogTitle">
+    <form method="dialog" class="adm-dialog__close-form"><button class="adm-dialog__close" aria-label="Закрыть">×</button></form>
+    <div id="clientDialogBody"></div>
+  </dialog>
+
+  <div class="chart-tip" id="chartTip" role="status" hidden></div>
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+
+  <script src="config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="data.js"></script>
+  <script src="admin.js"></script>
+</body>
+</html>
