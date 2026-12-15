@@ -419,6 +419,13 @@
   const cfgOf = (id) => barbersCfg.find((b) => b.id === id) || {};
   const activeServices = () => services.filter((s) => s.active);
   const serviceByName = (name) => services.find((s) => s.name === name);
+  // Цена услуги у мастера: TOP Barber — цена TOP, остальные — PRO
+  const isTop = (barberId) => /^top/i.test(cfgOf(barberId).position || D.barberPosition(barberId) || "");
+  const priceFor = (svc, barberId) => {
+    if (!svc) return null;
+    const v = isTop(barberId) && svc.price_top != null ? svc.price_top : svc.price;
+    return v == null ? null : Number(v);
+  };
 
   // Нерабочие интервалы мастера в этот день по графику: [[начало, конец], ...] в минутах
   function offIntervals(barberId, iso) {
@@ -690,7 +697,7 @@
           <label class="field adm-grid__wide k-booking"><span class="field__label">Услуга</span><select class="field__input" name="service">${serviceOptions(first && first.name)}</select></label>
           <label class="field k-booking"><span class="field__label">Имя клиента</span><input class="field__input" name="name" maxlength="60" value="${esc(name)}" autocomplete="off"></label>
           <label class="field k-booking"><span class="field__label">Телефон</span><input class="field__input" name="phone" type="tel" maxlength="30" value="${esc(phone)}" placeholder="+992 ..." autocomplete="off"></label>
-          <label class="field k-booking"><span class="field__label">Цена, сомони</span><input class="field__input" name="price" type="number" min="0" step="1" value="${first && first.price != null ? Number(first.price) : ""}" placeholder="уточнить"></label>
+          <label class="field k-booking"><span class="field__label">Цена, сомони</span><input class="field__input" name="price" type="number" min="0" step="1" value="${priceFor(first, barberId) ?? ""}" placeholder="уточнить"></label>
           <label class="field adm-grid__wide k-block" hidden><span class="field__label">Комментарий</span><input class="field__input" name="note" maxlength="60" placeholder="Например: обед"></label>
         </div>
         <p class="field-error" id="newEntryError" aria-live="polite"></p>
@@ -714,8 +721,9 @@
       const s = serviceByName(form.service.value);
       if (!s) return;
       form.duration.value = String(s.duration);
-      form.price.value = s.price != null ? Number(s.price) : "";
+      form.price.value = priceFor(s, form.barberId.value) ?? "";
     });
+    form.barberId.addEventListener("change", () => { form.price.value = priceFor(serviceByName(form.service.value), form.barberId.value) ?? ""; });
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
       const err = $("#newEntryError", form);
@@ -762,7 +770,7 @@
     const profile = profiles[0] || {};
     const activeAbons = abons.filter((a) => a.visits_used < a.visits_total && (!a.expires || a.expires >= e.date));
     const svc = serviceByName(e.service);
-    const basePrice = svc && svc.price != null ? Number(svc.price) : (e.price != null ? e.price : "");
+    const basePrice = priceFor(svc, e.barberId) ?? (e.price != null ? e.price : "");
     const paid = e.status === "came" && e.payMethod;
 
     entryBody.innerHTML = `
@@ -781,10 +789,20 @@
       <h3 class="adm-dialog__sub">Оплата</h3>
       ${paid ? `
         <div class="paid-box">
-          <strong>${money(e.price)} сомони</strong> · ${METHODS[e.payMethod]}${e.discount ? ` · скидка ${e.discount}%` : ""}
-          ${sold.length ? `<br><span class="adm-muted">Товары: ${sold.map((s) => esc(s.name) + " ×" + s.qty + " = " + money(s.total) + " с.").join(", ")}</span>` : ""}
+          <span>Услуга: <strong>${money(e.price)} с.</strong> · ${METHODS[e.payMethod]}${e.discount ? ` · скидка ${e.discount}%` : ""}</span>
+          ${sold.length ? `<span>Товары: ${sold.map((s) => esc(s.name) + " ×" + s.qty + " = " + money(s.total) + " с.").join(", ")}</span>` : ""}
+          <span class="paid-box__total">Итого за визит: <strong>${money((e.price || 0) + sold.reduce((s, x) => s + Number(x.total), 0))} сомони</strong></span>
           <button type="button" class="sbtn" id="unpayBtn">Отменить оплату</button>
-        </div>` : ""}
+        </div>
+        <form class="pay-products pay-products--after" id="addSaleForm" novalidate>
+          <span class="field__label">Клиент дополнительно покупает товар</span>
+          ${products.length ? `<div class="adm-inline">
+            <select class="field__input" name="product">${products.map((p) => `<option value="${p.id}">${esc(p.name)} — ${money(p.price)} с. (ост. ${p.stock})</option>`).join("")}</select>
+            <input class="field__input pay-qty" name="qty" type="number" min="1" step="1" value="1" aria-label="Количество">
+            <select class="field__input pay-qty" name="method" aria-label="Оплата">${methodOptions(MONEY_METHODS.includes(e.payMethod) ? e.payMethod : "cash")}</select>
+            <button type="submit" class="btn btn--line-dark">Продать</button>
+          </div>` : `<p class="adm-muted">Товаров пока нет — добавьте их в «Товары → Все товары».</p>`}
+        </form>` : ""}
       ${e.status === "came" ? `
         <a class="btn btn--line-dark btn--block review-ask" target="_blank" rel="noopener"
            href="${waLink(e.phone, fill(TPL.tpl_review, { "имя": e.name.split(" ")[0], "мастер": D.barberName(e.barberId), "ссылка": reviewLink(e.id) }))}">Попросить отзыв в WhatsApp</a>` : ""}
@@ -803,16 +821,16 @@
           <select class="field__input" name="abon">${activeAbons.length
             ? activeAbons.map((a) => `<option value="${a.id}">${esc(a.title)} — осталось ${a.visits_total - a.visits_used} из ${a.visits_total}</option>`).join("")
             : `<option value="">У клиента нет активных абонементов</option>`}</select></label>
-        ${products.length ? `
         <div class="pay-products">
-          <span class="field__label">Товары к визиту</span>
-          <div class="adm-inline">
+          <span class="field__label">Клиент дополнительно покупает товар</span>
+          ${products.length ? `<div class="adm-inline">
             <select class="field__input" name="product">${products.map((p) => `<option value="${p.id}">${esc(p.name)} — ${money(p.price)} с. (ост. ${p.stock})</option>`).join("")}</select>
             <input class="field__input pay-qty" name="qty" type="number" min="1" step="1" value="1" aria-label="Количество">
             <button type="button" class="btn btn--line-dark" id="addProduct">Добавить</button>
           </div>
-          <ul class="pay-list" id="payList"></ul>
-        </div>` : ""}
+          <ul class="pay-list" id="payList"></ul>` : `<p class="adm-muted">Товаров пока нет — добавьте их в «Товары → Все товары», и здесь можно будет продать их вместе со стрижкой.</p>`}
+        </div>
+        <div class="pay-sum" id="paySum"></div>
         <button type="submit" class="btn btn--primary btn--block">Провести оплату</button>
       </form>`}
       <h3 class="adm-dialog__sub">Перенести</h3>
@@ -852,6 +870,12 @@
           : money(total() + productsSum) + " сомони";
         const list = $("#payList", payForm);
         if (list) list.innerHTML = cart.map((c, i) => `<li>${esc(c.name)} ×${c.qty} — ${money(c.total)} с. <button type="button" class="sbtn" data-rm="${i}">убрать</button></li>`).join("");
+        // Итог визита: стрижка + товары
+        const svcPart = method === "abonement" ? 0 : total();
+        $("#paySum", payForm).innerHTML = `
+          <span>${esc(e.service)}${method === "abonement" ? " (по абонементу)" : ""}</span><b>${money(svcPart)} с.</b>
+          ${cart.length ? `<span>Товары</span><b>${money(productsSum)} с.</b>` : ""}
+          <span class="pay-sum__total">Итого</span><b class="pay-sum__total">${money(svcPart + productsSum)} сомони</b>`;
       };
       payForm.addEventListener("input", draw);
       $("#payMethod", payForm).addEventListener("click", (ev) => {
@@ -902,12 +926,25 @@
         }, "Оплата проведена", err, { keepOpen: true, after: reopen });
       });
     }
+    // Товар после оплаты: клиент решил докупить
+    const addSale = $("#addSaleForm", entryBody);
+    if (addSale && addSale.product) addSale.addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      const p = products.find((x) => String(x.id) === addSale.product.value);
+      const qty = Math.max(1, Number(addSale.qty.value || 1));
+      if (!p) return;
+      if (qty > p.stock) { err.textContent = `На складе только ${p.stock} шт.`; return; }
+      save(() => D.db.insert("product_sales", {
+        day: e.date, product_id: p.id, name: p.name, qty, price: Number(p.price), total: Number(p.price) * qty,
+        entry_id: e.id, barber_id: e.barberId, client_phone: key, pay_method: addSale.method.value
+      }), `Продано: ${p.name} ×${qty}`, err, { keepOpen: true, after: reopen });
+    });
     const unpay = $("#unpayBtn", entryBody);
     if (unpay) unpay.addEventListener("click", () => {
       if (unpay.dataset.confirm !== "1") { unpay.dataset.confirm = "1"; unpay.textContent = "Точно отменить? Товары вернутся на склад"; return; }
       save(async () => {
         for (const s of sold) await D.db.remove("product_sales", { id: s.id });
-        await D.updateEntry(e.id, { status: "booked", payMethod: null, discount: 0, price: svc && svc.price != null ? Number(svc.price) : e.price });
+        await D.updateEntry(e.id, { status: "booked", payMethod: null, discount: 0, price: priceFor(svc, e.barberId) ?? e.price });
       }, "Оплата отменена", err, { keepOpen: true, after: reopen });
     });
     $("#moveForm", entryBody).addEventListener("submit", (ev) => {
@@ -1457,7 +1494,7 @@
         return `<details class="group" open>
           <summary class="group__head"><span><strong>${esc(cat)}</strong><small>Содержит услуг: ${items.length}</small></span></summary>
           <div class="adm-table-wrap adm-table-wrap--flat"><table class="adm-table svc-table">
-            <thead><tr><th>Название</th><th>Онлайн-запись</th><th>Цена, с.</th><th>Длительность</th><th>Категория</th><th class="num">Порядок</th><th></th></tr></thead>
+            <thead><tr><th>Название</th><th>Онлайн-запись</th><th>PRO, с.</th><th>TOP, с.</th><th>Длительность</th><th>Категория</th><th class="num">Порядок</th><th></th></tr></thead>
             <tbody>${items.map(serviceRow).join("")}</tbody>
           </table></div>
         </details>`;
@@ -1477,7 +1514,8 @@
     return `<tr data-id="${s.id || ""}">
       <td><input class="field__input" name="name" maxlength="80" value="${esc(s.name)}" aria-label="Название" placeholder="Название услуги"></td>
       <td><label class="switch"><input type="checkbox" name="active"${s.active ? " checked" : ""}><span class="switch__ui"></span><span class="switch__txt">${s.active ? "Вкл" : "Выкл"}</span></label></td>
-      <td><input class="field__input svc-price" name="price" type="number" min="0" step="1" value="${s.price != null ? Number(s.price) : ""}" placeholder="уточнить" aria-label="Цена"></td>
+      <td><input class="field__input svc-price" name="price" type="number" min="0" step="1" value="${s.price != null ? Number(s.price) : ""}" placeholder="уточнить" aria-label="Цена PRO Barber"></td>
+      <td><input class="field__input svc-price" name="price_top" type="number" min="0" step="1" value="${s.price_top != null ? Number(s.price_top) : ""}" placeholder="как PRO" aria-label="Цена TOP Barber"></td>
       <td><select class="field__input" name="duration" aria-label="Длительность">${durationOptions(s.duration)}</select></td>
       <td><input class="field__input svc-cat" name="category" list="svcCats" value="${esc(s.category || "Основные услуги")}" maxlength="40" aria-label="Категория"></td>
       <td class="num"><input class="field__input svc-sort" name="sort" type="number" step="1" value="${s.sort || 0}" aria-label="Порядок"></td>
@@ -1495,7 +1533,7 @@
       const name = get("name").value.trim();
       if (!name) { toast("Укажите название услуги", "", true); get("name").focus(); return; }
       await save(() => D.saveService({
-        id: row.dataset.id ? Number(row.dataset.id) : null, name, price: num(get("price").value), duration: Number(get("duration").value),
+        id: row.dataset.id ? Number(row.dataset.id) : null, name, price: num(get("price").value), priceTop: num(get("price_top").value), duration: Number(get("duration").value),
         sort: Number(get("sort").value) || 0, active: get("active").checked, category: get("category").value.trim() || "Основные услуги"
       }), "Услуга сохранена — на сайте уже обновилось");
     }

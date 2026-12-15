@@ -14,21 +14,27 @@
   const BARBERS = [
     { id: "aslan", name: "Аслан", position: "TOP Barber" },
     { id: "ismoil", name: "Исмоил", position: "PRO Barber" },
-    { id: "salim", name: "Салим", position: "Barber" }
+    { id: "salim", name: "Салим", position: "TOP Barber" }
   ];
   // Прежние мастера — только чтобы в истории записей было видно имя
   const FORMER = { iskandar: "Искандар", akbar: "Акбар" };
 
   /* ИЗМЕНИТЕ ЗДЕСЬ: услуги, цены и длительность (в минутах) */
-  const SERVICES = [
-    { name: "Классическая стрижка", price: "120 сомони", duration: 60 },
-    { name: "Стрижка ножницами", price: "уточнить", duration: 60 },
-    { name: "Fade / skin fade", price: "уточнить", duration: 60 },
-    { name: "Стрижка машинкой", price: "уточнить", duration: 60 },
-    { name: "Моделирование и уход за бородой", price: "уточнить", duration: 60 },
-    { name: "Чистка лица", price: "уточнить", duration: 60 },
-    { name: "Комплекс «стрижка + борода»", price: "уточнить", duration: 60 }
+  const PRICE_LIST = [
+    ["Мужская стрижка", 90, 120, 60, "Стрижки"], ["Стрижка машинкой", 60, 90, 60, "Стрижки"],
+    ["Стрижка в одну насадку", 40, 60, 15, "Стрижки"], ["Окантовка", 40, 60, 30, "Стрижки"],
+    ["Моделирование бороды", 60, 80, 30, "Борода и бритьё"], ["Традиционное бритьё с машинкой", 30, 40, 30, "Борода и бритьё"],
+    ["Традиционное бритьё с шейвером", 40, 50, 30, "Борода и бритьё"], ["Укладка", 40, 60, 30, "Укладка"],
+    ["Свадебная укладка", 100, 120, 60, "Укладка"], ["Камуфляж седины (краска)", 100, 120, 60, "Окрашивание"],
+    ["Камуфляж бороды (краска)", 80, 100, 30, "Окрашивание"], ["Коррекция воском (2 зоны)", 30, 30, 15, "Уход"],
+    ["Коррекция воском (всё лицо)", 50, 50, 15, "Уход"], ["Чёрная маска", 40, 40, 15, "Уход"],
+    ["Патчи (снятие отёков под глазами)", 20, 20, 15, "Уход"], ["Уход за лицом", 150, 150, 30, "Уход"],
+    ["Массаж шеи и головы", 50, 60, 15, "Уход"], ["Ламбена (удаление чёрных точек на носу)", 30, 30, 15, "Уход"],
+    ["Химическая завивка (вся длина)", 600, 600, 180, "Химическая завивка"],
+    ["Химическая завивка (только верхняя зона)", 400, 400, 180, "Химическая завивка"],
+    ["Свадебные услуги (2–3 дня)", 700, 900, 180, "Комплексы"], ["Всё включено", 400, 500, 180, "Комплексы"]
   ];
+  const SERVICES = [];
 
   /* ИЗМЕНИТЕ ЗДЕСЬ: часы работы (Пн–Вс, 10:00–22:00) и шаг сетки.
      При изменении поправьте и проверку в supabase/1-schema.sql */
@@ -98,20 +104,48 @@
     return m ? h + " ч " + m + " мин" : hours;
   }
   // Заменить список услуг (из базы), не меняя сам массив — на него ссылаются другие файлы
+  // Две цены у услуги: PRO Barber (price) и TOP Barber (price_top)
+  const num = (v) => (v === null || v === undefined || v === "" ? null : Number(v));
+  function priceRange(pro, top) {
+    if (pro == null && top == null) return "уточнить";
+    if (top == null || pro === top) return formatPrice(pro != null ? pro : top);
+    return Number(pro).toLocaleString("ru-RU") + " / " + Number(top).toLocaleString("ru-RU") + " сомони";
+  }
   function applyServices(rows) {
-    const list = rows.filter((r) => r.active !== false).map((r) => ({
-      id: r.id, name: r.name, price: formatPrice(r.price),
-      priceValue: r.price === null || r.price === undefined ? null : Number(r.price),
-      duration: r.duration || SLOT_STEP
-    }));
+    const list = rows.filter((r) => r.active !== false).map((r) => {
+      const pro = num(r.price), top = num(r.price_top);
+      return {
+        id: r.id, name: r.name, category: r.category || "",
+        priceValue: pro, priceTop: top == null ? pro : top,
+        price: priceRange(pro, top == null ? pro : top),
+        duration: r.duration || SLOT_STEP
+      };
+    });
     if (!list.length) return;
     SERVICES.splice(0, SERVICES.length, ...list);
+  }
+  applyServices(PRICE_LIST.map(([name, price, price_top, duration, category]) => ({ name, price, price_top, duration, category })));
+
+  // Цена услуги у мастера: TOP Barber — цена TOP, остальные — PRO.
+  // barberId "any" или пусто — диапазон «90 / 120 сомони».
+  function servicePrice(name, barberId) {
+    const s = SERVICES.find((x) => x.name === name);
+    if (!s) return null;
+    const b = BARBERS.find((x) => x.id === barberId);
+    if (!b) return null;
+    return /^top/i.test(b.position || "") ? s.priceTop : s.priceValue;
+  }
+  function servicePriceText(name, barberId) {
+    const s = SERVICES.find((x) => x.name === name);
+    if (!s) return "";
+    const v = servicePrice(name, barberId);
+    return v == null ? s.price : formatPrice(v);
   }
 
   const common = {
     BARBERS, SERVICES, HOURS, SLOT_STEP,
     toMin, toTime, localISO, slotTimes, barberName, barberPosition, serviceDuration, isSlotFree, isPast,
-    formatPrice, formatDuration,
+    formatPrice, formatDuration, servicePrice, servicePriceText,
     /* Подписка на изменения (новые записи, отметки «занято») */
     subscribe(cb) { listeners.push(cb); startWatching(); }
   };
@@ -400,6 +434,7 @@
         requireSession();
         const row = { name: s.name, price: s.price, duration: s.duration, sort: s.sort, active: s.active };
         if (s.category) row.category = s.category;
+        if (s.priceTop !== undefined) row.price_top = s.priceTop;
         const { error } = s.id
           ? await sb.from("services").update(row).eq("id", s.id)
           : await sb.from("services").insert(row);

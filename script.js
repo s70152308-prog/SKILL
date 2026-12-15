@@ -213,19 +213,53 @@
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   function renderServiceChoices() {
     serviceChoices.innerHTML = "";
+    let lastCat = null;
     SERVICES.forEach((s, i) => {
+      // Подзаголовки по категориям: «Стрижки», «Борода и бритьё», «Уход»…
+      if (s.category && s.category !== lastCat) {
+        lastCat = s.category;
+        const h = document.createElement("p");
+        h.className = "choice-group";
+        h.textContent = s.category;
+        serviceChoices.appendChild(h);
+      }
       const label = document.createElement("label");
       label.className = "choice";
       label.innerHTML = `
         <input type="radio" name="service" value="${escHtml(s.name)}" id="svc-${i}">
         <span class="choice__name">${escHtml(s.name)}</span>
-        <span class="choice__price">${escHtml(s.price)}</span>`;
+        <span class="choice__price">${priceBadge(s)}</span>`;
       if (s.name === state.service) label.querySelector("input").checked = true;
       serviceChoices.appendChild(label);
     });
     if (state.service && !SERVICES.some((s) => s.name === state.service)) state.service = "";
   }
+  // «PRO 90 · TOP 120 сомони» или одна цена, если у всех мастеров одинаково
+  function priceBadge(s) {
+    if (s.priceValue == null && s.priceTop == null) return "уточнить";
+    if (s.priceTop == null || s.priceTop === s.priceValue) return `${s.priceValue} <small>сомони</small>`;
+    return `<small>PRO</small> ${s.priceValue} · <small>TOP</small> ${s.priceTop} <small>сомони</small>`;
+  }
+  // Полный прайс-лист под лентой услуг
+  function renderPriceList() {
+    const box = $("#priceList");
+    if (!box) return;
+    const cats = [];
+    SERVICES.forEach((s) => { if (!cats.includes(s.category || "")) cats.push(s.category || ""); });
+    box.innerHTML = `
+      <div class="pricelist__head"><span>Услуга</span><span>PRO Barber</span><span>TOP Barber</span></div>
+      ${cats.map((c) => `
+        ${c ? `<p class="pricelist__cat">${escHtml(c)}</p>` : ""}
+        ${SERVICES.filter((s) => (s.category || "") === c).map((s) => `
+          <div class="pricelist__row">
+            <span class="pricelist__name">${escHtml(s.name)}<small>${escHtml(D.formatDuration(s.duration))}</small></span>
+            <span class="pricelist__price">${s.priceValue != null ? s.priceValue : "—"}</span>
+            <span class="pricelist__price">${s.priceTop != null ? s.priceTop : "—"}</span>
+          </div>`).join("")}`).join("")}
+      <p class="pricelist__note">Цены в сомони. Стоимость зависит от мастера: PRO Barber или TOP Barber.</p>`;
+  }
   renderServiceChoices();
+  renderPriceList();
 
   // Цены и длительность из админки: обновляем карточки услуг и список в окне записи.
   // Выключенную в админке услугу на сайте не показываем.
@@ -239,13 +273,12 @@
       const priceEl = $(".service-card__price", card);
       const timeEl = $(".service-card__time", card);
       if (priceEl) {
-        priceEl.classList.toggle("service-card__price--tbd", s.priceValue == null && s.price === "уточнить");
-        priceEl.innerHTML = s.price === "уточнить"
-          ? "уточнить"
-          : escHtml(s.price).replace(/\s*сомони$/, " <small>сомони</small>");
+        priceEl.classList.toggle("service-card__price--tbd", s.priceValue == null && s.priceTop == null);
+        priceEl.innerHTML = priceBadge(s);
       }
       if (timeEl) timeEl.textContent = "Длительность: " + D.formatDuration(s.duration);
     });
+    renderPriceList();
     drawStories();
   });
 
@@ -441,9 +474,9 @@
     return new Date(y, m - 1, d).toLocaleDateString("ru-RU", { weekday: "long", day: "numeric", month: "long" });
   };
 
-  function priceOf(serviceName) {
-    const s = SERVICES.find((x) => x.name === serviceName);
-    return s ? s.price : "";
+  // Цена: у выбранного мастера (TOP или PRO), для «любого мастера» — обе цены
+  function priceOf(serviceName, barberId) {
+    return D.servicePriceText(serviceName, barberId || state.master);
   }
 
   function renderSummary() {
@@ -540,7 +573,7 @@
 
     const rows = [
       ["Услуга", state.service],
-      ["Стоимость", priceOf(state.service)],
+      ["Стоимость", priceOf(state.service, entry.barberId)],
       ["Мастер", D.barberName(entry.barberId) + (D.barberPosition(entry.barberId) ? " · " + D.barberPosition(entry.barberId) : "")],
       ["Дата", formatDate(state.date)],
       ["Время", `${entry.time}–${D.toTime(D.toMin(entry.time) + entry.duration)}`],

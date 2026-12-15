@@ -757,3 +757,22 @@ textarea.field__input { font-family: var(--font-sans); }
   cursor: pointer;
 }
 .review-ask { margin-top: 12px; }
+
+/* Итог визита: стрижка + товары */
+.pay-sum {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 16px;
+  margin: 4px 0 16px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--cream-200);
+  font-size: 15px;
+}
+.pay-sum b { text-align: right; font-variant-numeric: tabular-nums; }
+.pay-sum .pay-sum__total { margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--line-dark); font-size: 18px; font-weight: 700; }
+.paid-box { flex-direction: column; align-items: flex-start; }
+.paid-box .sbtn { margin-left: 0; }
+.paid-box__total { font-size: 17px; }
+.pay-products--after { margin-top: 14px; }
+.pay-products .adm-inline select:first-child { flex: 1 1 220px; }
