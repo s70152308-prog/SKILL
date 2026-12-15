@@ -655,12 +655,14 @@
         const priceTxt = e.price != null ? " · " + money(e.price) + " с." : "";
         const tip = `${e.time}–${endOf(e)} · ${STATUS[e.status]}\n${e.name}${e.phone ? ", " + e.phone : ""}\n${e.service}${priceTxt}${paid}`;
         const short = end - start <= HALF;
+        // Цвет: онлайн-запись — фиолетовая, записал администратор — зелёная, оплачено — оранжевая
+        const kind = paid ? "paid" : e.source === "admin" ? "admin" : "site";
         parts.push(short
-          ? `<button type="button" class="jr__entry jr__entry--short jr__entry--${e.status}" style="${place}" data-id="${e.id}" title="${esc(tip)}">
+          ? `<button type="button" class="jr__entry jr__entry--short jr__entry--${e.status} jr__entry--k-${kind}" style="${place}" data-id="${e.id}" title="${esc(tip)}">
           <span class="jr__line"><strong>${esc(e.name)}</strong>${e.phone ? ` <span class="jr__phone">${esc(e.phone)}</span>` : ""}</span>
           <span class="jr__line jr__svc">${e.time} · ${esc(e.service)}${priceTxt}${paid}</span>
         </button>`
-          : `<button type="button" class="jr__entry jr__entry--${e.status}" style="${place}" data-id="${e.id}" title="${esc(tip)}">
+          : `<button type="button" class="jr__entry jr__entry--${e.status} jr__entry--k-${kind}" style="${place}" data-id="${e.id}" title="${esc(tip)}">
           <span class="jr__when">${e.time}–${endOf(e)} · ${STATUS[e.status]}${e.source === "admin" ? " · админ" : ""}</span>
           <strong>${esc(e.name)}</strong>
           ${e.phone ? `<span class="jr__phone">${esc(e.phone)}</span>` : ""}
@@ -711,6 +713,12 @@
         <li><strong>${bookings.filter((e) => e.status === "no_show").length}</strong> не пришли</li>
         <li><strong>${money(came.reduce((s, e) => s + (e.price || 0), 0))}</strong> оплачено, сомони</li>
         <li><strong>${money(expected)}</strong> ожидается, сомони</li>
+      </ul>
+      <ul class="jr-legend" aria-label="Цвета записей">
+        <li><i class="jr-legend__dot jr-legend__dot--site"></i>Онлайн-запись</li>
+        <li><i class="jr-legend__dot jr-legend__dot--admin"></i>Записал администратор</li>
+        <li><i class="jr-legend__dot jr-legend__dot--paid"></i>Оплачено</li>
+        <li><i class="jr-legend__dot jr-legend__dot--no"></i>Не пришёл</li>
       </ul>
       <div class="jr-wrap"><div class="jr" id="jrGrid" style="--cols:${D.BARBERS.length};--rows:${(CLOSE - OPEN) / HALF}">${parts.join("")}</div></div>
       <p class="adm-hint">Нажмите на свободное время, чтобы записать клиента или поставить перерыв. Нажмите на запись, чтобы отметить визит, провести оплату, перенести или отменить.</p>`;

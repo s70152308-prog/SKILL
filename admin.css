@@ -883,3 +883,19 @@ tr.is-off strong { text-decoration: line-through; }
 .check { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
 .check--big { padding: 12px 14px; border: 1px solid var(--line-dark); border-radius: 12px; background: #fff; font-weight: 600; }
 .sbtn--on { border-color: var(--bronze); color: var(--bronze); }
+
+/* Цвета записей: онлайн — фиолетовый, администратор — зелёный, оплачено — оранжевый */
+.jr__entry--k-site  { background: #e4d9f1; border-left: 4px solid #7a55b0; box-shadow: inset 0 3px 0 #7a55b0; }
+.jr__entry--k-admin { background: #cfeedb; border-left: 4px solid #1f9a5a; box-shadow: inset 0 3px 0 #1f9a5a; }
+.jr__entry--k-paid  { background: #f9d2b2; border-left: 4px solid #e2702b; box-shadow: inset 0 3px 0 #e2702b; }
+.jr__entry--no_show { background: #f3e3df; border-left: 4px solid var(--danger); box-shadow: inset 0 3px 0 var(--danger); }
+.jr__entry--k-site .jr__when  { color: #5d3d90; }
+.jr__entry--k-admin .jr__when { color: #16774a; }
+.jr__entry--k-paid .jr__when  { color: #b5521a; }
+.jr-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0 0 12px; padding: 0; list-style: none; font-size: 13px; color: var(--ink-soft); }
+.jr-legend li { display: inline-flex; align-items: center; gap: 7px; }
+.jr-legend__dot { width: 14px; height: 14px; border-radius: 4px; }
+.jr-legend__dot--site  { background: #e4d9f1; box-shadow: inset 3px 0 0 #7a55b0; }
+.jr-legend__dot--admin { background: #cfeedb; box-shadow: inset 3px 0 0 #1f9a5a; }
+.jr-legend__dot--paid  { background: #f9d2b2; box-shadow: inset 3px 0 0 #e2702b; }
+.jr-legend__dot--no    { background: #f3e3df; box-shadow: inset 3px 0 0 var(--danger); }
