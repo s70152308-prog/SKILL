@@ -776,3 +776,57 @@ textarea.field__input { font-family: var(--font-sans); }
 .paid-box__total { font-size: 17px; }
 .pay-products--after { margin-top: 14px; }
 .pay-products .adm-inline select:first-child { flex: 1 1 220px; }
+
+/* Журнал: дата вверху и касса за день */
+.adm-date--head { display: flex; align-items: center; gap: 6px; }
+.adm-date__cal { position: relative; display: inline-flex; align-items: center; cursor: pointer; }
+.adm-date__cal input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
+.cashday { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.cashday__item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 16px 18px;
+  border: 1px solid var(--line-dark);
+  border-radius: 16px;
+  background: #fff;
+}
+.cashday__item span { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-soft); }
+.cashday__item strong { font: 600 26px/1.2 var(--font-sans); font-variant-numeric: tabular-nums; }
+.cashday__item--total { background: var(--forest-900); border-color: var(--forest-900); }
+.cashday__item--total span { color: rgba(244, 238, 227, 0.7); }
+.cashday__item--total strong { color: var(--cream); }
+@media (max-width: 960px) {
+  .cashday { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cashday__item strong { font-size: 20px; }
+  .page-head__actions .adm-date--head { flex: 1 1 100%; }
+}
+
+/* Штрихкод */
+.pay-barcode { max-width: 170px; }
+.pay-barcode.is-found { border-color: var(--forest-600); box-shadow: 0 0 0 2px rgba(43, 71, 55, 0.2); }
+.adm-table td.barcode { font-variant-numeric: tabular-nums; letter-spacing: 0.04em; color: var(--ink-soft); }
+
+/* Настройки */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; padding: 0; list-style: none; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 6px 6px 14px; border-radius: 999px; background: var(--cream-200); font-weight: 600; font-size: 14px; }
+.chip button { width: 26px; height: 26px; border: 0; border-radius: 50%; background: rgba(20, 23, 20, 0.08); font-size: 16px; line-height: 1; cursor: pointer; }
+.chip button:hover { background: var(--danger); color: #fff; }
+.settings-links { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+.settings-link {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px 18px;
+  border: 1px solid var(--line-dark);
+  border-radius: 14px;
+  background: #fff;
+  text-align: left;
+  font: 14px/1.4 var(--font-sans);
+  color: var(--ink-soft);
+  cursor: pointer;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.settings-link strong { font-size: 16px; color: var(--ink); }
+.settings-link:hover { border-color: var(--bronze); box-shadow: 0 10px 24px -16px rgba(0, 0, 0, 0.4); }
+#posPay input { min-width: 84px; }

@@ -1992,3 +1992,16 @@ em { font-style: italic; }
 .service-card__price { font-size: 24px; }
 .pricelist__price { font-family: var(--font-sans); font-size: 18px; font-weight: 700; }
 @media (max-width: 680px) { .pricelist__price { font-size: 16px; } }
+
+/* ---------- Главная: фон в цветах сайта вместо фото ---------- */
+.hero {
+  background:
+    radial-gradient(55% 60% at 85% 20%, rgba(201, 154, 98, 0.28), transparent 70%),
+    radial-gradient(45% 55% at 10% 95%, rgba(168, 119, 63, 0.18), transparent 70%),
+    radial-gradient(80% 80% at 60% 60%, var(--forest-700), transparent 75%),
+    linear-gradient(160deg, var(--forest-800) 0%, var(--forest-950) 100%);
+}
+.hero__overlay {
+  background:
+    repeating-linear-gradient(115deg, rgba(244, 238, 227, 0.025) 0 1px, transparent 1px 22px);
+}

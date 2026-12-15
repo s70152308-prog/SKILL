@@ -1,12 +1,17 @@
 -- =========================================================
 --  SKIL BARBERS — прайс-лист PRO / TOP, мастера и зарплата
 --  • У каждой услуги две цены: для PRO Barber (price) и TOP Barber (price_top).
---  • Салим — TOP Barber. Зарплата: TOP 50 %, PRO 45 % с услуг.
+--  • Салим — TOP Barber. Зарплата: TOP и PRO — 50 % с услуг (меняется в админке → «Настройки»).
+--  • У товаров появился штрихкод.
 --  • Запись с сайта берёт цену по должности выбранного мастера.
 --  Выполнить ОДИН раз ПОСЛЕ 8-reviews-team.sql. Можно запускать повторно.
 -- =========================================================
 
 alter table public.services add column if not exists price_top numeric(10, 2) check (price_top is null or price_top >= 0);
+
+-- Товары: штрихкод (уникальный, если указан)
+alter table public.products add column if not exists barcode text;
+create unique index if not exists products_barcode_key on public.products (barcode) where barcode is not null and barcode <> '';
 
 -- Старые услуги-заготовки, которых нет в прайсе (история записей не пострадает)
 delete from public.services where name in (
@@ -41,9 +46,9 @@ on conflict (name) do update
   set price = excluded.price, price_top = excluded.price_top, duration = excluded.duration,
       category = excluded.category, sort = excluded.sort, active = true;
 
--- Мастера: Салим — TOP Barber; зарплата TOP 50 %, PRO 45 %
+-- Мастера: Салим — TOP Barber; зарплата 50 % (TOP и PRO)
 update public.barbers set position = 'TOP Barber', pay_percent = 50 where id in ('aslan', 'salim');
-update public.barbers set position = 'PRO Barber', pay_percent = 45 where id = 'ismoil';
+update public.barbers set position = 'PRO Barber', pay_percent = 50 where id = 'ismoil';
 
 -- Цена услуги у конкретного мастера: TOP Barber — цена TOP, остальные — PRO
 create or replace function public.service_price(p_service text, p_barber text)

@@ -31,6 +31,7 @@
   ];
   const WEEK = [["Пн", 1], ["Вт", 2], ["Ср", 3], ["Чт", 4], ["Пт", 5], ["Сб", 6], ["Вс", 0]];
   const EXPENSE_CATS = ["Аренда", "Расходники", "Коммунальные", "Реклама", "Зарплата", "Закупка товара", "Налоги", "Другое"];
+  let expenseCats = EXPENSE_CATS.slice(); // меняются в «Настройках»
   // Цвета серий: первые три слота проверенной палитры (различимы и при нарушениях цветового зрения)
   const C1 = "#257de0", C2 = "#f47230", C3 = "#00b894";
 
@@ -267,7 +268,8 @@
     box: '<path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5z"/><path d="M3.5 7.5 12 12l8.5-4.5M12 12v9"/>',
     money: '<circle cx="12" cy="12" r="8.5"/><path d="M14.5 9c-.5-1-1.5-1.5-2.5-1.5-1.5 0-2.5.8-2.5 2s1 1.7 2.5 2 2.5.8 2.5 2-1 2-2.5 2c-1.2 0-2.2-.6-2.6-1.6M12 6v1.5M12 16.5V18"/>',
     wallet: '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 14.5h2"/>',
-    bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20a2 2 0 0 0 4 0"/>'
+    bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20a2 2 0 0 0 4 0"/>',
+    gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'
   };
   const MENU = [
     { id: "reports", label: "Отчёты", icon: "chart", items: [["reports/main", "Основные показатели"], ["reports/visits", "Записи"]] },
@@ -278,7 +280,8 @@
     { id: "goods", label: "Товары", icon: "box", items: [["goods/list", "Все товары"], ["goods/moves", "Складские операции"]] },
     { id: "finance", label: "Финансы", icon: "money", items: [["finance/accounts", "Счета и кассы"], ["finance/ops", "Финансовые операции"], ["finance/expenses", "Расходы"]] },
     { id: "payroll", label: "Расчёт зарплат", icon: "wallet", page: "payroll" },
-    { id: "notify", label: "Уведомления", icon: "bell", page: "notify" }
+    { id: "notify", label: "Уведомления", icon: "bell", page: "notify" },
+    { id: "settings", label: "Настройки", icon: "gear", page: "settings" }
   ];
   const icon = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[k]}</svg>`;
   const titleOf = (p) => {
@@ -406,13 +409,20 @@
     }
     $("#loginView").hidden = true;
     $("#appView").hidden = false;
-    await Promise.all([loadServices(), loadHours(), loadBarbers()]);
+    await Promise.all([loadServices(), loadHours(), loadBarbers(), loadExpenseCats()]);
     await renderPage();
   }
 
   async function loadServices() {
     try { services = await D.getServices(true); }
     catch (err) { services = D.SERVICES.map((s, i) => ({ id: null, name: s.name, price: s.priceValue ?? null, duration: s.duration, sort: i, active: true, category: "Основные услуги" })); }
+  }
+  async function loadExpenseCats() {
+    try {
+      const row = (await D.db.select("settings", (q) => q.eq("key", "expense_cats")))[0];
+      const list = row ? JSON.parse(row.value) : null;
+      if (Array.isArray(list) && list.length) expenseCats = list;
+    } catch (e) { /* остаются статьи по умолчанию */ }
   }
   async function loadHours() { try { hours = await D.db.select("barber_hours"); } catch (err) { hours = []; } }
   async function loadBarbers() { try { barbersCfg = await D.db.select("barbers", (q) => q.order("sort")); } catch (err) { barbersCfg = []; } }
@@ -591,7 +601,7 @@
   }
 
   PAGES.journal = async () => {
-    setHead(`<button type="button" class="btn btn--primary" id="addEntryBtn">+ Запись</button>`);
+    setHead();
     dayEntries = await D.listEntries(view.date, view.date);
     const bookings = dayEntries.filter((e) => e.type === "booking");
     const came = bookings.filter((e) => e.status === "came");
@@ -642,15 +652,31 @@
       }
     });
 
-    page.innerHTML = `
-      <div class="adm-bar">
-        <div class="adm-date">
-          <button type="button" class="sbtn adm-date__arrow" id="dayPrev" aria-label="Предыдущий день">‹</button>
-          <label class="adm-date__pick"><span class="adm-date__label">${esc(dayLong(view.date))}</span><input type="date" id="dayInput" value="${view.date}" aria-label="Выбрать дату"></label>
-          <button type="button" class="sbtn adm-date__arrow" id="dayNext" aria-label="Следующий день">›</button>
-          <button type="button" class="sbtn" id="dayToday">Сегодня</button>
-        </div>
+    // Касса за день: деньги по способам оплаты (услуги, товары, абонементы, сертификаты)
+    const dayMoney = await loadMoney(view.date, view.date);
+    const byMethod = (m) => dayMoney.ops.filter((o) => o.cash && o.method === m).reduce((s, o) => s + o.amount, 0);
+    const cash = byMethod("cash"), card = byMethod("card"), transfer = byMethod("transfer");
+
+    // Дата — крупно вверху страницы, рядом переключение дней
+    const isToday = view.date === today();
+    $("#pageTitle").textContent = dayLong(view.date).replace(/^./, (c) => c.toUpperCase());
+    $("#pageCrumb").textContent = "Журнал записи" + (isToday ? " · сегодня" : "");
+    $("#pageActions").innerHTML = `
+      <div class="adm-date adm-date--head">
+        <button type="button" class="sbtn adm-date__arrow" id="dayPrev" aria-label="Предыдущий день">‹</button>
+        <label class="sbtn adm-date__cal">Дата<input type="date" id="dayInput" value="${view.date}" aria-label="Выбрать дату"></label>
+        <button type="button" class="sbtn adm-date__arrow" id="dayNext" aria-label="Следующий день">›</button>
+        ${isToday ? "" : '<button type="button" class="sbtn" id="dayToday">Сегодня</button>'}
       </div>
+      <button type="button" class="btn btn--primary" id="addEntryBtn">+ Запись</button>`;
+
+    page.innerHTML = `
+      <section class="cashday" aria-label="Касса за день">
+        <div class="cashday__item"><span>Наличные</span><strong>${money(cash)} с.</strong></div>
+        <div class="cashday__item"><span>Карта</span><strong>${money(card)} с.</strong></div>
+        <div class="cashday__item"><span>Перевод</span><strong>${money(transfer)} с.</strong></div>
+        <div class="cashday__item cashday__item--total"><span>${isToday ? "Заработали сегодня" : "Итого за день"}</span><strong>${money(cash + card + transfer)} сомони</strong></div>
+      </section>
       <ul class="adm-sum">
         <li><strong>${bookings.length}</strong> ${plural(bookings.length, "запись", "записи", "записей")}</li>
         <li><strong>${came.length}</strong> пришли</li>
@@ -658,15 +684,15 @@
         <li><strong>${money(came.reduce((s, e) => s + (e.price || 0), 0))}</strong> оплачено, сомони</li>
         <li><strong>${money(expected)}</strong> ожидается, сомони</li>
       </ul>
-      <div class="jr-wrap"><div class="jr" id="journal" style="--cols:${D.BARBERS.length};--rows:${(CLOSE - OPEN) / HALF}">${parts.join("")}</div></div>
+      <div class="jr-wrap"><div class="jr" id="jrGrid" style="--cols:${D.BARBERS.length};--rows:${(CLOSE - OPEN) / HALF}">${parts.join("")}</div></div>
       <p class="adm-hint">Нажмите на свободное время, чтобы записать клиента или поставить перерыв. Нажмите на запись, чтобы отметить визит, провести оплату, перенести или отменить.</p>`;
 
     $("#dayPrev").addEventListener("click", () => { view.date = addDays(view.date, -1); renderPage(); });
     $("#dayNext").addEventListener("click", () => { view.date = addDays(view.date, 1); renderPage(); });
-    $("#dayToday").addEventListener("click", () => { view.date = today(); renderPage(); });
+    if ($("#dayToday")) $("#dayToday").addEventListener("click", () => { view.date = today(); renderPage(); });
     $("#dayInput").addEventListener("change", (e) => { if (e.target.value) { view.date = e.target.value; renderPage(); } });
     $("#addEntryBtn").addEventListener("click", () => openNewEntry({ barberId: D.BARBERS[0].id, date: view.date, time: firstFreeTime() }));
-    $("#journal").addEventListener("click", (e) => {
+    $("#jrGrid").addEventListener("click", (e) => {
       const entryBtn = e.target.closest(".jr__entry");
       if (entryBtn) { const entry = dayEntries.find((x) => x.id === entryBtn.dataset.id); if (entry) openEntry(entry); return; }
       const slot = e.target.closest(".jr__slot");
@@ -797,7 +823,8 @@
         <form class="pay-products pay-products--after" id="addSaleForm" novalidate>
           <span class="field__label">Клиент дополнительно покупает товар</span>
           ${products.length ? `<div class="adm-inline">
-            <select class="field__input" name="product">${products.map((p) => `<option value="${p.id}">${esc(p.name)} — ${money(p.price)} с. (ост. ${p.stock})</option>`).join("")}</select>
+            <input class="field__input pay-barcode" name="barcode" inputmode="numeric" autocomplete="off" placeholder="Штрихкод" aria-label="Штрихкод товара">
+            <select class="field__input" name="product">${products.map((p) => `<option value="${p.id}" data-barcode="${esc(p.barcode || "")}">${esc(p.name)} — ${money(p.price)} с. (ост. ${p.stock})</option>`).join("")}</select>
             <input class="field__input pay-qty" name="qty" type="number" min="1" step="1" value="1" aria-label="Количество">
             <select class="field__input pay-qty" name="method" aria-label="Оплата">${methodOptions(MONEY_METHODS.includes(e.payMethod) ? e.payMethod : "cash")}</select>
             <button type="submit" class="btn btn--line-dark">Продать</button>
@@ -824,7 +851,8 @@
         <div class="pay-products">
           <span class="field__label">Клиент дополнительно покупает товар</span>
           ${products.length ? `<div class="adm-inline">
-            <select class="field__input" name="product">${products.map((p) => `<option value="${p.id}">${esc(p.name)} — ${money(p.price)} с. (ост. ${p.stock})</option>`).join("")}</select>
+            <input class="field__input pay-barcode" name="barcode" inputmode="numeric" autocomplete="off" placeholder="Штрихкод" aria-label="Штрихкод товара">
+            <select class="field__input" name="product">${products.map((p) => `<option value="${p.id}" data-barcode="${esc(p.barcode || "")}">${esc(p.name)} — ${money(p.price)} с. (ост. ${p.stock})</option>`).join("")}</select>
             <input class="field__input pay-qty" name="qty" type="number" min="1" step="1" value="1" aria-label="Количество">
             <button type="button" class="btn btn--line-dark" id="addProduct">Добавить</button>
           </div>
@@ -1552,7 +1580,7 @@
     setHead(`<button type="button" class="btn btn--primary" id="addProductBtn">+ Товар</button>`);
     const cats = [...new Set(products.map((p) => p.category || "Основные товары"))].sort();
     const q = (view.goodsQuery || "").toLowerCase();
-    const list = products.filter((p) => (!view.goodsCat || (p.category || "Основные товары") === view.goodsCat) && (!q || p.name.toLowerCase().includes(q)));
+    const list = products.filter((p) => (!view.goodsCat || (p.category || "Основные товары") === view.goodsCat) && (!q || p.name.toLowerCase().includes(q) || String(p.barcode || "").includes(q)));
     const stockValue = products.reduce((s, p) => s + Math.max(0, p.stock) * Number(p.cost || 0), 0);
     page.innerHTML = `
       <div class="kpis">
@@ -1570,10 +1598,10 @@
         <div>
           <div class="adm-bar adm-bar--start"><input class="field__input adm-search" type="search" id="goodsSearch" placeholder="Поиск товара" value="${esc(view.goodsQuery || "")}" aria-label="Поиск товара"><span class="adm-muted">Найдено: ${list.length}</span></div>
           <div class="adm-table-wrap"><table class="adm-table">
-            ${list.length ? `<thead><tr><th>Название</th><th class="num">Цена продажи</th><th>Ед. изм.</th><th class="num">Остаток</th><th>Комментарий</th><th></th></tr></thead>
+            ${list.length ? `<thead><tr><th>Название</th><th class="num">Цена продажи</th><th>Ед. изм.</th><th class="num">Остаток</th><th>Штрихкод</th><th>Комментарий</th><th></th></tr></thead>
             <tbody>${list.map((p) => `<tr class="is-click${p.active ? "" : " is-muted"}" data-id="${p.id}" tabindex="0">
               <td><span class="link">${esc(p.name)}</span>${p.active ? "" : ' <span class="adm-badge">архив</span>'}</td><td class="num">${money(p.price)} с.</td><td>${esc(p.unit || "шт.")}</td>
-              <td class="num"><strong class="${p.stock <= 3 ? "stock-low" : ""}">${p.stock}</strong></td><td>${esc(p.comment || "")}</td>
+              <td class="num"><strong class="${p.stock <= 3 ? "stock-low" : ""}">${p.stock}</strong></td><td class="barcode">${esc(p.barcode || "—")}</td><td>${esc(p.comment || "")}</td>
               <td><span class="sbtn sbtn--icon" aria-hidden="true">✎</span></td></tr>`).join("")}</tbody>`
             : `<tbody><tr><td class="adm-empty">Товаров нет. Нажмите «+ Товар».</td></tr></tbody>`}
           </table></div>
@@ -1601,13 +1629,15 @@
       <label class="field"><span class="field__label">Закупочная цена, с.</span><input class="field__input" name="cost" type="number" min="0" step="1" value="${p.cost != null ? Number(p.cost) : ""}"></label>
       ${isNew ? `<label class="field"><span class="field__label">Начальный остаток</span><input class="field__input" name="stock" type="number" min="0" step="1" value="0"></label>` : `<div class="field"><span class="field__label">Остаток</span><strong class="pay-total">${p.stock} ${esc(p.unit || "шт.")}</strong></div>`}
       <div class="field"><span class="field__label">В продаже</span><label class="switch"><input type="checkbox" name="active"${p.active ? " checked" : ""}><span class="switch__ui"></span><span class="switch__txt">да</span></label></div>
+      <label class="field adm-grid__wide"><span class="field__label">Штрихкод</span><input class="field__input" name="barcode" inputmode="numeric" autocomplete="off" maxlength="40" value="${esc(p.barcode || "")}" placeholder="Отсканируйте или введите цифры с упаковки"></label>
       <label class="field adm-grid__wide"><span class="field__label">Комментарий</span><input class="field__input" name="comment" maxlength="200" value="${esc(p.comment || "")}"></label>
       ${isNew ? "" : `<p class="adm-grid__wide adm-muted">Приход и списание — «Товары → Складские операции».</p>`}`,
     (form, err) => {
       const name = form.name.value.trim();
       if (!name) { err.textContent = "Укажите название."; return; }
       const data = { name, category: form.category.value.trim() || "Основные товары", unit: form.unit.value, price: Number(form.price.value || 0),
-        cost: num(form.cost.value), comment: form.comment.value.trim() || null, active: form.active.checked };
+        cost: num(form.cost.value), comment: form.comment.value.trim() || null, active: form.active.checked,
+        barcode: form.barcode.value.replace(/\s+/g, "") || null };
       save(async () => {
         if (!isNew) { await D.db.update("products", { id: p.id }, data); return; }
         await D.db.insert("products", data);
@@ -1642,7 +1672,8 @@
       <form class="adm-card off-form" id="moveForm" novalidate>
         <h2 class="adm-card__title">${{ in: "Приход товара на склад", writeoff: "Списание (брак, использовано в работе)", sale: "Продажа товара" }[tab]}</h2>
         ${active.length ? `<div class="adm-grid">
-          <label class="field adm-grid__wide"><span class="field__label">Товар</span><select class="field__input" name="product">${active.map((p) => `<option value="${p.id}">${esc(p.name)} — ост. ${p.stock} ${esc(p.unit || "шт.")}</option>`).join("")}</select></label>
+          <label class="field adm-grid__wide"><span class="field__label">Штрихкод (можно отсканировать)</span><input class="field__input pay-barcode" name="barcode" inputmode="numeric" autocomplete="off" placeholder="Сканируйте или введите — товар выберется сам"></label>
+          <label class="field adm-grid__wide"><span class="field__label">Товар</span><select class="field__input" name="product">${active.map((p) => `<option value="${p.id}" data-barcode="${esc(p.barcode || "")}">${esc(p.name)} — ост. ${p.stock} ${esc(p.unit || "шт.")}</option>`).join("")}</select></label>
           <label class="field"><span class="field__label">Количество</span><input class="field__input" name="qty" type="number" min="1" step="1" value="1"></label>
           ${tab === "in" ? `<label class="field"><span class="field__label">Закупочная цена за шт., с.</span><input class="field__input" name="cost" type="number" min="0" step="1"></label>` : ""}
           ${tab === "sale" ? `<label class="field"><span class="field__label">Оплата</span><select class="field__input" name="method">${methodOptions("cash")}</select></label>
@@ -1732,7 +1763,7 @@
         <option value="cash"${method === "cash" ? " selected" : ""}>Основная касса (наличные)</option>
         <option value="card"${method === "card" ? " selected" : ""}>Расчётный счёт (карта)</option>
         <option value="transfer"${method === "transfer" ? " selected" : ""}>Расчётный счёт (перевод)</option></select></label>
-      <label class="field"><span class="field__label">Статья расхода</span><select class="field__input" name="category">${EXPENSE_CATS.map((c) => `<option>${c}</option>`).join("")}</select></label>
+      <label class="field"><span class="field__label">Статья расхода</span><select class="field__input" name="category">${expenseCats.map((c) => `<option>${esc(c)}</option>`).join("")}</select></label>
       <label class="field"><span class="field__label">Сумма, сомони</span><input class="field__input" type="number" name="amount" min="1" step="1"></label>
       <label class="field adm-grid__wide"><span class="field__label">Комментарий</span><input class="field__input" name="note" maxlength="200"></label>`,
     (f, err) => {
@@ -1905,6 +1936,114 @@
       e.preventDefault();
       save(async () => { for (const k of Object.keys(TPL)) await D.db.upsert("settings", { key: k, value: f[k].value.trim() }, "key"); }, "Тексты сохранены", $(".field-error", f));
     });
+  };
+
+  /* ---------- Штрихкод: сканер или ввод цифр выбирает товар ---------- */
+  function findByBarcode(inp) {
+    const form = inp.closest("form");
+    const sel = form && form.querySelector("select[name=product]");
+    if (!sel) return null;
+    const code = inp.value.replace(/\s+/g, "");
+    const opt = code ? Array.from(sel.options).find((o) => o.dataset.barcode && o.dataset.barcode === code) : null;
+    inp.classList.toggle("is-found", Boolean(opt));
+    inp.classList.toggle("is-invalid", code.length >= 6 && !opt);
+    if (opt) sel.value = opt.value;
+    return opt;
+  }
+  document.addEventListener("input", (e) => { const inp = e.target.closest(".pay-barcode"); if (inp) findByBarcode(inp); });
+  // Сканер в конце «нажимает» Enter: не отправляем форму, а добавляем товар (в оплате визита)
+  document.addEventListener("keydown", (e) => {
+    const inp = e.key === "Enter" && e.target.closest(".pay-barcode");
+    if (!inp) return;
+    e.preventDefault();
+    const opt = findByBarcode(inp);
+    const add = opt && inp.closest("form").querySelector("#addProduct");
+    if (add) { add.click(); inp.value = ""; inp.classList.remove("is-found"); }
+  });
+
+  /* =========================================================
+     НАСТРОЙКИ
+     ========================================================= */
+  PAGES.settings = async () => {
+    await loadBarbers();
+    // Должности: из мастеров + стандартные
+    const positions = [...new Set(D.BARBERS.map((b) => cfgOf(b.id).position || "Барбер").concat(["TOP Barber", "PRO Barber"]))];
+    const posRows = positions.map((p) => {
+      const members = D.BARBERS.filter((b) => (cfgOf(b.id).position || "Барбер") === p);
+      const c = members.length ? cfgOf(members[0].id) : {};
+      return { p, members, pp: Number(c.pay_percent ?? 50), pr: Number(c.product_percent ?? 10), fixed: Number(c.pay_fixed ?? 0) };
+    });
+    page.innerHTML = `
+      <section class="adm-card">
+        <h2 class="adm-card__title">Зарплата по должностям</h2>
+        <p class="adm-hint adm-hint--block">Процент применяется сразу ко всем мастерам этой должности. Отдельному мастеру можно изменить в «Сотрудники → Список сотрудников».</p>
+        <div class="adm-table-wrap"><table class="adm-table svc-table" id="posPay">
+          <thead><tr><th>Должность</th><th>Мастера</th><th>% с услуг</th><th>% с товаров</th><th>Оклад в месяц, с.</th><th></th></tr></thead>
+          <tbody>${posRows.map((r) => `<tr data-pos="${esc(r.p)}">
+            <td><strong>${esc(r.p)}</strong></td>
+            <td>${r.members.length ? esc(r.members.map((b) => b.name).join(", ")) : '<span class="adm-muted">нет мастеров</span>'}</td>
+            <td><input class="field__input svc-sort" name="pp" type="number" min="0" max="100" step="1" value="${r.pp}" aria-label="Процент с услуг"></td>
+            <td><input class="field__input svc-sort" name="pr" type="number" min="0" max="100" step="1" value="${r.pr}" aria-label="Процент с товаров"></td>
+            <td><input class="field__input svc-price" name="fixed" type="number" min="0" step="1" value="${r.fixed}" aria-label="Оклад"></td>
+            <td><button type="button" class="sbtn sbtn--primary" data-save${r.members.length ? "" : " disabled"}>Применить</button></td>
+          </tr>`).join("")}</tbody>
+        </table></div>
+      </section>
+
+      <section class="adm-card">
+        <h2 class="adm-card__title">Статьи расходов</h2>
+        <p class="adm-hint adm-hint--block">Эти статьи появляются при добавлении расхода в «Финансах».</p>
+        <ul class="chips" id="catList">${expenseCats.map((c, i) => `<li class="chip">${esc(c)}<button type="button" data-rm-cat="${i}" aria-label="Удалить статью ${esc(c)}">×</button></li>`).join("")}</ul>
+        <form class="adm-inline" id="catForm" novalidate>
+          <label class="field"><span class="field__label">Новая статья</span><input class="field__input" name="cat" maxlength="40" placeholder="Например: Ремонт"></label>
+          <button type="submit" class="btn btn--line-dark">Добавить</button>
+        </form>
+        <p class="field-error" id="catError" aria-live="polite"></p>
+      </section>
+
+      <section class="adm-card">
+        <h2 class="adm-card__title">Другие настройки</h2>
+        <div class="settings-links">
+          <button type="button" class="settings-link" data-go="services"><strong>Услуги и цены</strong><span>Добавить услугу, изменить цены PRO / TOP и длительность</span></button>
+          <button type="button" class="settings-link" data-go="staff/list"><strong>Сотрудники</strong><span>Должность, телефон и зарплата каждого мастера</span></button>
+          <button type="button" class="settings-link" data-go="staff/hours"><strong>График работы</strong><span>Рабочие дни и часы мастеров</span></button>
+          <button type="button" class="settings-link" data-go="staff/positions"><strong>Должности</strong><span>Переименовать должность</span></button>
+          <button type="button" class="settings-link" data-go="goods/list"><strong>Товары</strong><span>Названия, цены, штрихкоды, категории</span></button>
+          <button type="button" class="settings-link" data-go="notify"><strong>Тексты сообщений</strong><span>Напоминания, поздравления, просьба об отзыве</span></button>
+        </div>
+      </section>`;
+
+    $("#posPay").addEventListener("click", (e) => {
+      if (!e.target.closest("[data-save]")) return;
+      const row = e.target.closest("tr");
+      const v = (n) => Number(row.querySelector(`[name=${n}]`).value || 0);
+      const pos = row.dataset.pos;
+      save(async () => {
+        for (const b of D.BARBERS) {
+          if ((cfgOf(b.id).position || "Барбер") !== pos) continue;
+          await D.db.update("barbers", { id: b.id }, { pay_percent: Math.min(100, v("pp")), product_percent: Math.min(100, v("pr")), pay_fixed: Math.max(0, v("fixed")) });
+        }
+        await loadBarbers();
+      }, `Зарплата для ${pos} сохранена`);
+    });
+    const saveCats = (list, okText) => save(async () => {
+      await D.db.upsert("settings", { key: "expense_cats", value: JSON.stringify(list) }, "key");
+      expenseCats = list;
+    }, okText, $("#catError"));
+    $("#catForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const c = e.target.cat.value.trim();
+      if (!c) { $("#catError").textContent = "Введите название статьи."; return; }
+      if (expenseCats.some((x) => x.toLowerCase() === c.toLowerCase())) { $("#catError").textContent = "Такая статья уже есть."; return; }
+      saveCats(expenseCats.concat([c]), "Статья добавлена");
+    });
+    $("#catList").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-rm-cat]");
+      if (!b) return;
+      if (expenseCats.length <= 1) { $("#catError").textContent = "Должна остаться хотя бы одна статья."; return; }
+      saveCats(expenseCats.filter((_, i) => i !== Number(b.dataset.rmCat)), "Статья удалена");
+    });
+    $$("[data-go]", page).forEach((b) => b.addEventListener("click", () => go(b.dataset.go)));
   };
 
   /* ---------- Прочее ---------- */
