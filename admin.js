@@ -1061,6 +1061,35 @@
   document.addEventListener("click", (e) => { if (e.target.closest("[data-close]")) closeDialogs(); });
   [entryDialog, $("#clientDialog")].forEach((dlg) => dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); }));
   // Простое окно с формой: поля → onSubmit(form, errEl)
+  // Поле «Фото»: превью + выбор файла (с телефона — камера или галерея) + «убрать фото»
+  function photoField(url, label = "Фото") {
+    return `<div class="field adm-grid__wide photo-field">
+      <span class="field__label">${label}</span>
+      <div class="photo-field__row">
+        <div class="photo-field__preview${url ? "" : " is-empty"}">${url ? `<img src="${esc(url)}" alt="">` : "нет фото"}</div>
+        <div class="photo-field__ctrl">
+          <label class="btn btn--line-dark photo-field__pick">${url ? "Заменить фото" : "Загрузить фото"}<input type="file" name="photo" accept="image/*"></label>
+          ${url ? '<label class="check"><input type="checkbox" name="photo_remove"> Убрать фото</label>' : ""}
+          <small class="adm-muted">JPG или PNG. Лучше вертикальное фото, хорошо освещённое.</small>
+        </div>
+      </div>
+    </div>`;
+  }
+  document.addEventListener("change", (e) => {
+    const inp = e.target.closest('.photo-field input[type="file"]');
+    if (!inp || !inp.files[0]) return;
+    const box = inp.closest(".photo-field").querySelector(".photo-field__preview");
+    box.classList.remove("is-empty");
+    box.innerHTML = `<img src="${URL.createObjectURL(inp.files[0])}" alt="">`;
+  });
+  // Новое фото → загрузить; «убрать» → null; иначе — как было
+  async function photoValue(f, old, folder) {
+    const file = f.photo && f.photo.files[0];
+    if (file) return D.uploadPhoto(file, folder);
+    if (f.photo_remove && f.photo_remove.checked) return null;
+    return old || null;
+  }
+
   function formDialog(title, fieldsHtml, onSubmit, { submitText = "Сохранить", extra = "" } = {}) {
     entryBody.dataset.id = "";
     entryBody.innerHTML = `<h2 class="adm-dialog__title" id="entryDialogTitle">${esc(title)}</h2>
@@ -1124,12 +1153,14 @@
       <label class="field"><span class="field__label">% с услуг</span><input class="field__input" name="pp" type="number" min="0" max="100" value="${Number(c.pay_percent ?? 40)}"></label>
       <label class="field"><span class="field__label">% с товаров</span><input class="field__input" name="pr" type="number" min="0" max="100" value="${Number(c.product_percent ?? 10)}"></label>
       <label class="field"><span class="field__label">Оклад в месяц, с.</span><input class="field__input" name="fixed" type="number" min="0" value="${Number(c.pay_fixed || 0)}"></label>
+      ${photoField(c.photo, "Фото мастера (на сайте, в блоке «Мастера»)")}
       <p class="adm-grid__wide adm-muted">График: ${esc(scheduleText(id))}. Изменить — «Сотрудники → График работы».</p>`,
     (f, err) => save(async () => {
       const name = f.name.value.trim();
       if (name.length < 2) throw userError("Укажите имя мастера.");
+      const photo = await photoValue(f, c.photo, "barbers");
       await D.db.update("barbers", { id }, {
-        name, position: f.position.value.trim() || "Барбер", phone: f.phone.value.trim() || null,
+        name, photo, position: f.position.value.trim() || "Барбер", phone: f.phone.value.trim() || null,
         pay_percent: Math.min(100, Number(f.pp.value || 0)), product_percent: Math.min(100, Number(f.pr.value || 0)), pay_fixed: Math.max(0, Number(f.fixed.value || 0))
       });
       await loadBarbers();
@@ -1614,6 +1645,7 @@
       <td><input class="field__input svc-cat" name="category" list="svcCats" value="${esc(s.category || "Основные услуги")}" maxlength="40" aria-label="Категория"></td>
       <td class="num"><input class="field__input svc-sort" name="sort" type="number" step="1" value="${s.sort || 0}" aria-label="Порядок"></td>
       <td class="svc-actions"><button type="button" class="sbtn sbtn--primary" data-save>Сохранить</button>
+        ${s.id ? `<button type="button" class="sbtn${s.card ? " sbtn--on" : ""}" data-card title="Фото, описание и показ на главной странице">${s.card ? "★ Карточка" : "Карточка"}</button>` : ""}
         ${s.id ? '<button type="button" class="sbtn sbtn--danger" data-delete>Удалить</button>' : ""}</td>
     </tr>`;
   }
@@ -1631,11 +1663,31 @@
         sort: Number(get("sort").value) || 0, active: get("active").checked, category: get("category").value.trim() || "Основные услуги"
       }), "Услуга сохранена — на сайте уже обновилось");
     }
+    if (e.target.closest("[data-card]")) { const s = services.find((x) => String(x.id) === row.dataset.id); if (s) openServiceCard(s); return; }
     const del = e.target.closest("[data-delete]");
     if (del) {
       if (del.dataset.confirm !== "1") { del.dataset.confirm = "1"; del.textContent = "Точно удалить?"; del.classList.add("is-confirm"); return; }
       await save(() => D.deleteService(Number(row.dataset.id)), "Услуга удалена");
     }
+  }
+
+  // Карточка услуги на главной странице сайта: фото, описание, показывать или нет
+  function openServiceCard(s) {
+    formDialog("Карточка: " + s.name, `
+      <label class="check adm-grid__wide check--big"><input type="checkbox" name="card"${s.card ? " checked" : ""}> Показывать карточку на главной странице (в ленте услуг)</label>
+      ${photoField(s.photo, "Фото услуги")}
+      <label class="field adm-grid__wide"><span class="field__label">Описание (1–2 предложения)</span><textarea class="field__input adm-note" name="description" maxlength="220" rows="3" placeholder="Например: Стрижка для детей до 12 лет — аккуратно и быстро.">${esc(s.description || "")}</textarea></label>
+      <label class="field"><span class="field__label">Место в ленте</span><input class="field__input" name="card_sort" type="number" min="1" step="1" value="${s.card_sort || ""}" placeholder="в конец"></label>
+      <p class="adm-grid__wide adm-muted">Цена и длительность на карточке берутся из таблицы услуг.</p>`,
+    (f, err) => save(async () => {
+      const photo = await photoValue(f, s.photo, "services");
+      const maxSort = Math.max(0, ...services.filter((x) => x.card).map((x) => x.card_sort || 0));
+      await D.db.update("services", { id: s.id }, {
+        card: f.card.checked, photo, description: f.description.value.trim() || null,
+        card_sort: Number(f.card_sort.value) || s.card_sort || maxSort + 1
+      });
+      await loadServices();
+    }, f.card.checked ? "Карточка сохранена — на сайте обновилось" : "Карточка скрыта с главной", err));
   }
 
   /* =========================================================
@@ -2061,6 +2113,7 @@
           <label class="field"><span class="field__label">Имя нового мастера</span><input class="field__input" name="name" maxlength="40" placeholder="Например: Фаррух"></label>
           <label class="field"><span class="field__label">Должность</span><select class="field__input" name="position"><option>PRO Barber</option><option>TOP Barber</option><option>Барбер</option></select></label>
           <label class="field"><span class="field__label">Телефон</span><input class="field__input" name="phone" type="tel" maxlength="30" placeholder="+992 ..."></label>
+          ${photoField("", "Фото (можно добавить и потом)")}
           <button type="submit" class="btn btn--primary adm-grid__wide">+ Добавить сотрудника</button>
         </form>
         <p class="field-error" id="staffError" aria-live="polite"></p>
@@ -2071,7 +2124,7 @@
           <h2 class="adm-card__title">Услуги, цены и длительность</h2>
           <button type="button" class="btn btn--line-dark" id="setAddService">+ Добавить услугу</button>
         </div>
-        <p class="adm-hint adm-hint--block">Измените цену или длительность и нажмите «Сохранить» — на сайте поменяется сразу. «Онлайн-запись: Выкл» — услуга не видна клиентам.</p>
+        <p class="adm-hint adm-hint--block">Измените цену или длительность и нажмите «Сохранить» — на сайте поменяется сразу. «Онлайн-запись: Выкл» — услуга не видна клиентам. Кнопка «Карточка» — фото, описание и показ услуги на главной странице сайта.</p>
         <datalist id="svcCats">${svcCats.map((c) => `<option value="${esc(c)}">`).join("")}</datalist>
         <div class="adm-table-wrap"><table class="adm-table svc-table" id="setSvcTable">
           <thead><tr><th>Название</th><th>Онлайн-запись</th><th>PRO, с.</th><th>TOP, с.</th><th>Длительность</th><th>Категория</th><th class="num">Порядок</th><th></th></tr></thead>
@@ -2142,8 +2195,10 @@
       const position = f.position.value;
       const same = barbersCfg.find((b) => b.position === position);
       save(async () => {
+        const newId = barberIdFrom(name);
+        const photo = f.photo.files[0] ? await D.uploadPhoto(f.photo.files[0], "barbers") : null;
         await D.db.insert("barbers", {
-          id: barberIdFrom(name), name, position, phone: f.phone.value.trim() || null, active: true,
+          id: newId, name, position, phone: f.phone.value.trim() || null, active: true, ...(photo ? { photo } : {}),
           sort: Math.max(0, ...barbersCfg.filter((b) => b.active !== false).map((b) => b.sort || 0)) + 1,
           pay_percent: same ? Number(same.pay_percent) : 50, product_percent: same ? Number(same.product_percent) : 10
         });

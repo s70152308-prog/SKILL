@@ -290,10 +290,51 @@
 
   // Цены и длительность из админки: обновляем карточки услуг и список в окне записи.
   // Выключенную в админке услугу на сайте не показываем.
+  // Лента услуг из базы: карточки с галочкой «на главной» (админка), фото и описание
+  function renderServiceCards() {
+    if (!svcTrack) return;
+    const fromDb = SERVICES.some((s) => s.card === true);
+    $$(".service-card[data-service]", svcTrack).forEach((card) => {
+      const s = SERVICES.find((x) => x.name === card.dataset.service);
+      card.hidden = !s || (fromDb && !s.card);
+      if (!s) return;
+      const img = $(".service-card__media img", card);
+      if (s.photo && img && img.getAttribute("src") !== s.photo) img.src = s.photo;
+      const desc = $(".service-card__desc", card);
+      if (s.description && desc) desc.textContent = s.description;
+    });
+    if (!fromDb) return;
+    SERVICES.filter((s) => s.card && !$(`.service-card[data-service="${CSS.escape(s.name)}"]`, svcTrack)).forEach((s) => {
+      const card = document.createElement("article");
+      card.className = "service-card is-visible";
+      card.dataset.service = s.name;
+      card.innerHTML = `
+        <div class="service-card__media">${s.photo
+          ? `<img class="media-img" loading="lazy" src="${escHtml(s.photo)}" alt="${escHtml(s.name)}">`
+          : `<div class="service-card__ph" aria-hidden="true"><span>${escHtml(s.name.charAt(0))}</span></div>`}</div>
+        <div class="service-card__body">
+          <span class="service-card__num"></span>
+          <h3 class="service-card__title">${escHtml(s.name)}</h3>
+          ${s.description ? `<p class="service-card__desc">${escHtml(s.description)}</p>` : ""}
+          <div class="service-card__meta"><span class="service-card__time"></span><span class="service-card__price"></span></div>
+          <button type="button" class="service-card__cta" data-book-service="${escHtml(s.name)}">Записаться</button>
+        </div>`;
+      svcTrack.appendChild(card);
+    });
+    // порядок — как в админке, номера 01, 02…
+    const order = (card) => { const s = SERVICES.find((x) => x.name === card.dataset.service); return s ? (s.cardSort || 999) : 999; };
+    $$(".service-card", svcTrack).sort((a, b) => order(a) - order(b)).forEach((c) => svcTrack.appendChild(c));
+    $$(".service-card", svcTrack).filter((c) => !c.hidden).forEach((c, i) => {
+      const n = $(".service-card__num", c);
+      if (n) n.textContent = String(i + 1).padStart(2, "0");
+    });
+  }
+
   D.servicesReady.then(() => {
     renderServiceChoices();
     renderMasterChoices();
     renderMasterCards();
+    renderServiceCards();
     // Должности мастеров из админки — на карточках и в окне записи
     $$("[data-position]").forEach((el) => { const p = D.barberPosition(el.dataset.position); if (p) el.textContent = p; });
     $$(".service-card[data-service]").forEach((card) => {
@@ -422,14 +463,20 @@
     if (!grid) return;
     $$(".master", grid).forEach((card) => {
       const btn = $("[data-book-master]", card);
-      if (btn) card.hidden = !D.BARBERS.some((b) => b.id === btn.dataset.bookMaster);
+      if (!btn) return;
+      const b = D.BARBERS.find((x) => x.id === btn.dataset.bookMaster);
+      card.hidden = !b;
+      const img = $(".master__photo img", card);
+      if (b && b.photo && img && img.getAttribute("src") !== b.photo) { img.src = b.photo; img.alt = "Мастер " + b.name; }
     });
     D.BARBERS.forEach((b) => {
       if ($(`[data-book-master="${CSS.escape(b.id)}"]`, grid)) return;
       const card = document.createElement("article");
       card.className = "master";
       card.innerHTML = `
-        <div class="master__photo master__photo--empty" aria-hidden="true"><span>${escHtml(b.name.charAt(0))}</span></div>
+        ${b.photo
+          ? `<div class="master__photo"><img class="media-img" loading="lazy" src="${escHtml(b.photo)}" alt="Мастер ${escHtml(b.name)}"></div>`
+          : `<div class="master__photo master__photo--empty" aria-hidden="true"><span>${escHtml(b.name.charAt(0))}</span></div>`}
         <h3 class="master__name">${escHtml(b.name)}</h3>
         <p class="master__pos" data-position="${escHtml(b.id)}">${escHtml(b.position || "Барбер")}</p>
         <button type="button" class="master__book" data-book-master="${escHtml(b.id)}">Записаться к мастеру</button>`;
@@ -696,14 +743,15 @@
   }
 
   // Кнопки «Записаться» в карточках услуг: услуга выбрана, сразу к выбору мастера
-  $$("[data-book-service]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      if (!confirmBox.hidden) resetBooking();
-      const name = btn.dataset.bookService;
-      if (!pickedServices().includes(name)) selectRadio("service", name);
-      goToStep(1);
-      openBooking();
-    });
+  // (через document — чтобы работали и карточки новых услуг)
+  document.addEventListener("click", (ev) => {
+    const btn = ev.target.closest("[data-book-service]");
+    if (!btn) return;
+    if (!confirmBox.hidden) resetBooking();
+    const name = btn.dataset.bookService;
+    if (!pickedServices().includes(name)) selectRadio("service", name);
+    goToStep(1);
+    openBooking();
   });
 
   // Кнопки у мастеров: мастер выбран заранее

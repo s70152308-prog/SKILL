@@ -67,7 +67,24 @@
     const active = rows.filter((r) => r.active !== false && r.name)
       .sort((a, b) => (a.sort || 0) - (b.sort || 0));
     if (!active.length) return;
-    BARBERS.splice(0, BARBERS.length, ...active.map((r) => ({ id: r.id, name: r.name, position: r.position || "" })));
+    BARBERS.splice(0, BARBERS.length, ...active.map((r) => ({ id: r.id, name: r.name, position: r.position || "", photo: r.photo || "" })));
+  }
+  // Уменьшить фото перед загрузкой (быстрее грузится на сайте)
+  function shrinkImage(file, max) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+        const c = document.createElement("canvas");
+        c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        c.toBlob((b) => (b ? resolve(b) : reject(new Error("invalid"))), "image/jpeg", 0.85);
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(Object.assign(new Error("user"), { userText: "Не удалось открыть фото. Попробуйте JPG или PNG." })); };
+      img.src = url;
+    });
   }
   function barberPosition(id) {
     const b = BARBERS.find((x) => x.id === id);
@@ -129,6 +146,8 @@
       const pro = num(r.price), top = num(r.price_top);
       return {
         id: r.id, name: r.name, category: r.category || "",
+        photo: r.photo || "", description: r.description || "",
+        card: r.card === undefined ? undefined : Boolean(r.card), cardSort: r.card_sort || 0,
         priceValue: pro, priceTop: top == null ? pro : top,
         price: priceRange(pro, top == null ? pro : top),
         duration: r.duration || SLOT_STEP
@@ -282,7 +301,8 @@
         const { data, error } = await sb.from("services").select("*").order("sort");
         if (!error && data) applyServices(data);
         // Мастера (имя, должность, кто работает) тоже меняются в админке
-        const res = await sb.from("barbers").select("id, name, position, active, sort");
+        let res = await sb.from("barbers").select("id, name, position, active, sort, photo");
+        if (res.error) res = await sb.from("barbers").select("id, name, position, active, sort"); // до SQL 12
         if (!res.error && res.data) applyBarbers(res.data);
       } catch (e) { /* остаются услуги по умолчанию */ }
     })();
@@ -460,6 +480,16 @@
         if (error) fail(error.code === "23505" ? { message: "invalid" } : error);
         const fresh = await sb.from("services").select("*").order("sort");
         if (!fresh.error && fresh.data) applyServices(fresh.data);
+      },
+      // Фото мастера или услуги: уменьшаем до 1200 px и кладём в хранилище «photos»
+      async uploadPhoto(file, folder) {
+        requireSession();
+        if (!file || !/^image\//.test(file.type)) throw Object.assign(new Error("user"), { userText: "Выберите фото (JPG или PNG)." });
+        const blob = await shrinkImage(file, 1200);
+        const path = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+        const { error } = await sb.storage.from("photos").upload(path, blob, { contentType: "image/jpeg", upsert: false });
+        if (error) fail(error);
+        return sb.storage.from("photos").getPublicUrl(path).data.publicUrl;
       },
       async deleteService(id) {
         requireSession();

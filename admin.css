@@ -861,3 +861,25 @@ tr.is-off strong { text-decoration: line-through; }
 .dur-box__row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
 .dur-box__row .field { flex: 1 1 160px; margin: 0; }
 .dur-box__hint { margin: 0; font-size: 13px; }
+
+/* Фото мастера / услуги */
+.photo-field__row { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+.photo-field__preview {
+  display: grid;
+  place-items: center;
+  width: 96px;
+  height: 128px;
+  overflow: hidden;
+  border: 1px solid var(--line-dark);
+  border-radius: 12px;
+  background: var(--cream-200);
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+.photo-field__preview img { width: 100%; height: 100%; object-fit: cover; }
+.photo-field__ctrl { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.photo-field__pick { position: relative; overflow: hidden; cursor: pointer; }
+.photo-field__pick input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.check { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
+.check--big { padding: 12px 14px; border: 1px solid var(--line-dark); border-radius: 12px; background: #fff; font-weight: 600; }
+.sbtn--on { border-color: var(--bronze); color: var(--bronze); }
