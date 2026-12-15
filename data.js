@@ -1,5 +1,5 @@
 /* =========================================================
-   SKILL BARBERSHOP — слой данных (записи, занятость, вход барберов)
+   SKILL BARBERS — слой данных (записи, занятость, вход барберов)
 
    Два режима, остальные файлы работают одинаково через window.SkilData:
    • ОБЩАЯ БАЗА (Supabase) — если в config.js заполнены адрес и ключ.
@@ -643,11 +643,11 @@
   if (cfg.supabaseUrl && key) {
     if (/^sb_secret_/.test(key) || /service_role/.test(atobSafe(key.split(".")[1]))) {
       // Секретный ключ в коде сайта = полный доступ к базе для любого посетителя
-      console.error("SKILL BARBERSHOP: в config.js вставлен СЕКРЕТНЫЙ ключ. Замените его на Publishable / anon ключ.");
+      console.error("SKILL BARBERS: в config.js вставлен СЕКРЕТНЫЙ ключ. Замените его на Publishable / anon ключ.");
       warnBanner("Ошибка настройки: в config.js вставлен секретный ключ Supabase. Замените его на Publishable (anon) ключ.");
       backend = createOffline();
     } else if (!window.supabase || !window.supabase.createClient) {
-      console.error("SKILL BARBERSHOP: не загрузилась библиотека Supabase.");
+      console.error("SKILL BARBERS: не загрузилась библиотека Supabase.");
       backend = createOffline();
     } else {
       backend = createCloud({
