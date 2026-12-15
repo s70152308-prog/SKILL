@@ -12,11 +12,12 @@
 
   /* ИЗМЕНИТЕ ЗДЕСЬ: барберы (id те же, что в supabase/1-schema.sql) */
   const BARBERS = [
-    { id: "aslan", name: "Аслан" },
-    { id: "iskandar", name: "Искандар" },
-    { id: "akbar", name: "Акбар" },
-    { id: "salim", name: "Салим" }
+    { id: "aslan", name: "Аслан", position: "TOP Barber" },
+    { id: "ismoil", name: "Исмоил", position: "PRO Barber" },
+    { id: "salim", name: "Салим", position: "Barber" }
   ];
+  // Прежние мастера — только чтобы в истории записей было видно имя
+  const FORMER = { iskandar: "Искандар", akbar: "Акбар" };
 
   /* ИЗМЕНИТЕ ЗДЕСЬ: услуги, цены и длительность (в минутах) */
   const SERVICES = [
@@ -51,7 +52,11 @@
 
   function barberName(id) {
     const b = BARBERS.find((x) => x.id === id);
-    return b ? b.name : "";
+    return b ? b.name : (FORMER[id] || "");
+  }
+  function barberPosition(id) {
+    const b = BARBERS.find((x) => x.id === id);
+    return b ? b.position || "" : "";
   }
 
   function serviceDuration(name) {
@@ -105,7 +110,7 @@
 
   const common = {
     BARBERS, SERVICES, HOURS, SLOT_STEP,
-    toMin, toTime, localISO, slotTimes, barberName, serviceDuration, isSlotFree, isPast,
+    toMin, toTime, localISO, slotTimes, barberName, barberPosition, serviceDuration, isSlotFree, isPast,
     formatPrice, formatDuration,
     /* Подписка на изменения (новые записи, отметки «занято») */
     subscribe(cb) { listeners.push(cb); startWatching(); }
@@ -220,6 +225,12 @@
       try {
         const { data, error } = await sb.from("services").select("*").order("sort");
         if (!error && data) applyServices(data);
+        // Должности мастеров тоже меняются в админке («Сотрудники»)
+        const res = await sb.from("barbers").select("id, position");
+        if (!res.error && res.data) res.data.forEach((r) => {
+          const b = BARBERS.find((x) => x.id === r.id);
+          if (b && r.position) b.position = r.position;
+        });
       } catch (e) { /* остаются услуги по умолчанию */ }
     })();
 
@@ -325,6 +336,28 @@
         });
         if (error) fail(error);
       },
+      /* ---------- Отзывы (для сайта и страницы отзыва) ---------- */
+      async getReviews() {
+        const { data, error } = await sb.rpc("get_reviews");
+        if (error) fail(error);
+        return data || [];
+      },
+      async getRating() {
+        const { data, error } = await sb.rpc("get_rating");
+        if (error) fail(error);
+        const row = Array.isArray(data) ? data[0] : data;
+        return { avg: row && row.avg_rating != null ? Number(row.avg_rating) : null, total: row ? row.total || 0 : 0 };
+      },
+      async getReviewForm(entryId) {
+        const { data, error } = await sb.rpc("get_review_form", { p_entry: entryId });
+        if (error) fail(error);
+        return (data || [])[0] || null;
+      },
+      async submitReview(entryId, rating, text) {
+        const { error } = await sb.rpc("submit_review", { p_entry: entryId, p_rating: rating, p_text: text });
+        if (error) fail(error);
+      },
+
       async removePush(endpoint) {
         if (!current) return;
         const { error } = await sb.rpc("delete_push_subscription", { p_endpoint: endpoint });
@@ -469,6 +502,11 @@
       mode: "demo",
       ready: Promise.resolve(),
       servicesReady: Promise.resolve(),
+      // Отзывы есть только с общей базой
+      async getReviews() { return []; },
+      async getRating() { return { avg: null, total: 0 }; },
+      async getReviewForm() { return null; },
+      async submitReview() { throw new Error("network"); },
 
       async getDay(date) {
         return load()

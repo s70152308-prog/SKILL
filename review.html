@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Отзыв о визите — SKIL BARBERS</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#0b140f">
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .review-page { min-height: 100vh; }
+    .review-page .login__card { max-width: 520px; }
+    .review-page .logo { display: flex; width: max-content; color: var(--ink); }
+    .review-page .logo__text { color: var(--ink); }
+    .rate { display: flex; gap: 6px; margin: 18px 0 6px; }
+    .rate input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+    .rate label {
+      display: grid;
+      place-items: center;
+      width: 54px;
+      height: 54px;
+      border: 1px solid var(--line-dark);
+      border-radius: 50%;
+      font-size: 28px;
+      line-height: 1;
+      color: #cfc6b4;
+      cursor: pointer;
+      transition: color 0.2s, transform 0.2s, border-color 0.2s;
+    }
+    .rate label.is-on { color: var(--bronze); border-color: var(--bronze); }
+    .rate input:focus-visible + label { outline: 2px solid var(--forest-700); outline-offset: 2px; }
+    .rate label:active { transform: scale(0.92); }
+    .rate-hint { min-height: 22px; font-size: 14px; color: var(--ink-soft); }
+    .review-page textarea { min-height: 120px; padding: 14px 16px; resize: vertical; font-family: var(--font-sans); line-height: 1.5; }
+    .review-done { font-family: var(--font-serif); font-size: 26px; line-height: 1.3; margin: 10px 0 22px; }
+    @media (max-width: 420px) { .rate label { width: 48px; height: 48px; font-size: 24px; } }
+  </style>
+</head>
+<body>
+  <main class="login review-page">
+    <div class="login__card" id="card">
+      <a href="index.html" class="logo" aria-label="SKIL BARBERS — на сайт" style="margin-bottom:22px">
+        <span class="logo__mark">S</span>
+        <span class="logo__text">SKIL <em>BARBERS</em></span>
+      </a>
+      <p class="eyebrow">Отзыв о визите</p>
+      <h1 class="login__title" id="title">Загружаем…</h1>
+      <p class="login__lead" id="lead"></p>
+
+      <form id="reviewForm" hidden novalidate>
+        <fieldset style="border:0;padding:0;margin:0">
+          <legend class="field__label">Ваша оценка</legend>
+          <div class="rate" id="rate">
+            <input type="radio" name="rating" id="r1" value="1"><label for="r1" aria-label="1 из 5">★</label>
+            <input type="radio" name="rating" id="r2" value="2"><label for="r2" aria-label="2 из 5">★</label>
+            <input type="radio" name="rating" id="r3" value="3"><label for="r3" aria-label="3 из 5">★</label>
+            <input type="radio" name="rating" id="r4" value="4"><label for="r4" aria-label="4 из 5">★</label>
+            <input type="radio" name="rating" id="r5" value="5"><label for="r5" aria-label="5 из 5">★</label>
+          </div>
+          <p class="rate-hint" id="rateHint" aria-live="polite"></p>
+        </fieldset>
+        <div class="field">
+          <label class="field__label" for="text">Расскажите, что понравилось (необязательно)</label>
+          <textarea class="field__input" id="text" maxlength="1000"></textarea>
+        </div>
+        <p class="field-error" id="error" aria-live="polite"></p>
+        <button type="submit" class="btn btn--primary btn--block btn--lg" id="send">Отправить отзыв</button>
+      </form>
+
+      <div id="after" hidden>
+        <a href="index.html" class="btn btn--primary btn--block btn--lg">На сайт SKIL BARBERS</a>
+      </div>
+    </div>
+  </main>
+
+  <script src="config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="data.js"></script>
+  <script>
+    (function () {
+      "use strict";
+      const D = window.SkilData;
+      const $ = (s) => document.querySelector(s);
+      const WORDS = ["", "Плохо", "Так себе", "Нормально", "Хорошо", "Отлично!"];
+      const id = new URLSearchParams(location.search).get("v") || "";
+      const finish = (title, text) => {
+        $("#title").textContent = title;
+        $("#lead").textContent = text;
+        $("#reviewForm").hidden = true;
+        $("#after").hidden = false;
+      };
+
+      // Звёзды: подсветка до выбранной
+      const paint = (n) => document.querySelectorAll("#rate label").forEach((l, i) => l.classList.toggle("is-on", i < n));
+      $("#rate").addEventListener("change", (e) => { const n = Number(e.target.value); paint(n); $("#rateHint").textContent = WORDS[n]; $("#error").textContent = ""; });
+
+      (async () => {
+        await D.ready;
+        if (!/^[0-9a-f-]{36}$/i.test(id)) { finish("Ссылка неполная", "Откройте ссылку из сообщения целиком или попросите администратора прислать её ещё раз."); return; }
+        let form;
+        try { form = await D.getReviewForm(id); }
+        catch (e) { finish("Нет связи", "Проверьте интернет и откройте ссылку ещё раз."); return; }
+        if (!form) { finish("Ссылка недействительна", "Отзыв можно оставить в течение 60 дней после визита. Если вы недавно были у нас, попросите администратора прислать ссылку ещё раз."); return; }
+        if (form.already) { finish("Спасибо!", "Вы уже оставили отзыв об этом визите."); return; }
+        const day = new Date(form.day + "T12:00:00").toLocaleDateString("ru-RU", { day: "numeric", month: "long" });
+        $("#title").textContent = `${form.client_name || "Здравствуйте"}, как прошёл визит?`;
+        $("#lead").textContent = `${form.service} у мастера ${form.barber_name}, ${day}.`;
+        $("#reviewForm").hidden = false;
+      })();
+
+      $("#reviewForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const checked = document.querySelector("#rate input:checked");
+        if (!checked) { $("#error").textContent = "Поставьте оценку — нажмите на звезду."; return; }
+        $("#send").disabled = true;
+        try {
+          await D.submitReview(id, Number(checked.value), $("#text").value.trim());
+          finish("Спасибо за отзыв!", "Нам важно ваше мнение. Ждём вас снова в SKIL BARBERS.");
+        } catch (err) {
+          if (err.message === "taken") finish("Спасибо!", "Вы уже оставили отзыв об этом визите.");
+          else { $("#error").textContent = "Не удалось отправить. Проверьте интернет и попробуйте ещё раз."; $("#send").disabled = false; }
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

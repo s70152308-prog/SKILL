@@ -273,7 +273,7 @@
     { id: "reports", label: "Отчёты", icon: "chart", items: [["reports/main", "Основные показатели"], ["reports/visits", "Записи"]] },
     { id: "journal", label: "Журнал записи", icon: "calendar", page: "journal" },
     { id: "staff", label: "Сотрудники", icon: "user", items: [["staff/list", "Список сотрудников"], ["staff/hours", "График работы"], ["staff/offs", "Выходные и перерывы"], ["staff/positions", "Должности"]] },
-    { id: "clients", label: "Клиенты", icon: "users", items: [["clients/base", "Клиентская база"], ["clients/loyalty", "Программа лояльности"]] },
+    { id: "clients", label: "Клиенты", icon: "users", items: [["clients/base", "Клиентская база"], ["clients/reviews", "Отзывы"], ["clients/loyalty", "Программа лояльности"]] },
     { id: "services", label: "Услуги", icon: "scissors", page: "services" },
     { id: "goods", label: "Товары", icon: "box", items: [["goods/list", "Все товары"], ["goods/moves", "Складские операции"]] },
     { id: "finance", label: "Финансы", icon: "money", items: [["finance/accounts", "Счета и кассы"], ["finance/ops", "Финансовые операции"], ["finance/expenses", "Расходы"]] },
@@ -784,7 +784,11 @@
           <strong>${money(e.price)} сомони</strong> · ${METHODS[e.payMethod]}${e.discount ? ` · скидка ${e.discount}%` : ""}
           ${sold.length ? `<br><span class="adm-muted">Товары: ${sold.map((s) => esc(s.name) + " ×" + s.qty + " = " + money(s.total) + " с.").join(", ")}</span>` : ""}
           <button type="button" class="sbtn" id="unpayBtn">Отменить оплату</button>
-        </div>` : `
+        </div>` : ""}
+      ${e.status === "came" ? `
+        <a class="btn btn--line-dark btn--block review-ask" target="_blank" rel="noopener"
+           href="${waLink(e.phone, fill(TPL.tpl_review, { "имя": e.name.split(" ")[0], "мастер": D.barberName(e.barberId), "ссылка": reviewLink(e.id) }))}">Попросить отзыв в WhatsApp</a>` : ""}
+      ${paid ? "" : `
       <form id="payForm" novalidate>
         <div class="adm-grid adm-grid--3">
           <label class="field"><span class="field__label">Цена услуги</span><input class="field__input" name="base" type="number" min="0" step="1" value="${basePrice}" placeholder="введите цену"></label>
@@ -1390,6 +1394,42 @@
     }
     $("#loyTabs").addEventListener("click", (e) => { const b = e.target.closest("[data-v]"); if (b) { view.loyaltyTab = b.dataset.v; renderPage(); } });
   };
+  /* ---------- Клиенты → Отзывы ---------- */
+  PAGES["clients/reviews"] = async () => {
+    const list = await D.db.select("reviews", (q) => q.order("created_at", { ascending: false }));
+    const shown = list.filter((r) => r.visible);
+    const avg = shown.length ? shown.reduce((s, r) => s + r.rating, 0) / shown.length : 0;
+    const stars = (n) => "★★★★★".slice(0, n) + "☆☆☆☆☆".slice(0, 5 - n);
+    const perBarber = D.BARBERS.map((b) => {
+      const mine = shown.filter((r) => r.barber_id === b.id);
+      return { label: b.name, value: mine.length ? mine.reduce((s, r) => s + r.rating, 0) / mine.length : 0, n: mine.length };
+    });
+    page.innerHTML = `
+      <div class="kpis">
+        ${kpi("Рейтинг на сайте", shown.length ? avg.toLocaleString("ru-RU", { maximumFractionDigits: 1 }) + " ★" : "—", "из 5")}
+        ${kpi("Отзывов на сайте", shown.length, list.length - shown.length ? `ещё ${list.length - shown.length} скрыто` : "")}
+        ${kpi("Плохих (1–3 ★)", list.filter((r) => r.rating <= 3).length, "стоит позвонить клиенту")}
+      </div>
+      <section class="adm-card"><h2 class="adm-card__title">Средняя оценка по мастерам</h2>
+        ${hbars(perBarber.filter((p) => p.n).map((p) => ({ label: p.label, value: p.value, text: p.value.toLocaleString("ru-RU", { maximumFractionDigits: 1 }) + " ★ · " + p.n })), "Пока нет отзывов")}</section>
+      <div class="adm-table-wrap"><table class="adm-table" id="reviewsTable">
+        ${list.length ? `<thead><tr><th>Дата</th><th>Оценка</th><th>Отзыв</th><th>Клиент</th><th>Мастер</th><th>На сайте</th><th></th></tr></thead>
+        <tbody>${list.map((r) => `<tr${r.visible ? "" : ' class="is-muted"'}>
+          <td>${esc(dayShort(String(r.created_at).slice(0, 10)))}</td>
+          <td><span class="stars">${stars(r.rating)}</span></td>
+          <td>${esc(r.text || "—")}</td><td>${esc(r.client_name || "")}</td><td>${esc(D.barberName(r.barber_id))}</td>
+          <td><label class="switch"><input type="checkbox" data-vis="${r.id}"${r.visible ? " checked" : ""}><span class="switch__ui"></span><span class="switch__txt">${r.visible ? "показан" : "скрыт"}</span></label></td>
+          <td><button type="button" class="sbtn" data-del="${r.id}">Удалить</button></td></tr>`).join("")}</tbody>`
+        : `<tbody><tr><td class="adm-empty">Отзывов пока нет. Попросить отзыв: «Уведомления» → «Попросить отзыв», или кнопка в окне визита после отметки «Пришёл».</td></tr></tbody>`}
+      </table></div>
+      <p class="adm-hint">Отзыв оставляют только клиенты, которые пришли на визит, по личной ссылке, один раз за визит. Скрытый отзыв не показывается на сайте и не учитывается в рейтинге.</p>`;
+    $("#reviewsTable").addEventListener("change", (e) => {
+      const cb = e.target.closest("[data-vis]");
+      if (cb) save(() => D.db.update("reviews", { id: Number(cb.dataset.vis) }, { visible: cb.checked }), cb.checked ? "Отзыв показан на сайте" : "Отзыв скрыт с сайта");
+    });
+    bindDeletes("#reviewsTable", "reviews", "Отзыв удалён");
+  };
+
   function bindDeletes(tableSel, table, okText) {
     $(tableSel).addEventListener("click", (e) => {
       const b = e.target.closest("[data-del]");
@@ -1756,9 +1796,10 @@
      УВЕДОМЛЕНИЯ (рассылки через WhatsApp)
      ========================================================= */
   const TPL = {
-    tpl_reminder: "Здравствуйте, {имя}! Напоминаем: завтра, {дата}, в {время} вас ждёт мастер {мастер} в SKIL BARBERS (г. Душанбе, ул. Айни, 71). Если планы изменились — позвоните: +992 979 21 71 71.",
+    tpl_reminder: "Здравствуйте, {имя}! Напоминаем: завтра, {дата}, в {время} вас ждёт мастер {мастер} в SKIL BARBERS (г. Душанбе, ул. Айни, 71/48). Если планы изменились — позвоните: +992 979 21 71 71.",
     tpl_birthday: "{имя}, с днём рождения! Команда SKIL BARBERS дарит вам скидку на следующую стрижку. Ждём вас: +992 979 21 71 71.",
-    tpl_comeback: "{имя}, давно вас не видели в SKIL BARBERS! Запишитесь онлайн или по телефону +992 979 21 71 71 — мастер {мастер} будет рад."
+    tpl_comeback: "{имя}, давно вас не видели в SKIL BARBERS! Запишитесь онлайн или по телефону +992 979 21 71 71 — мастер {мастер} будет рад.",
+    tpl_review: "{имя}, спасибо, что были в SKIL BARBERS! Оцените, пожалуйста, визит к мастеру {мастер} — это займёт минуту: {ссылка}"
   };
   const sentKey = (id) => "skil-sent-" + id;
   const wasSent = (id) => { try { return localStorage.getItem(sentKey(id)) === "1"; } catch (e) { return false; } };
@@ -1768,12 +1809,18 @@
     if (digits.length === 9) digits = "992" + digits;
     return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
   };
-  const fill = (tpl, vars) => tpl.replace(/\{(имя|дата|время|мастер)\}/g, (m, k) => vars[k] || "");
+  const fill = (tpl, vars) => tpl.replace(/{(имя|дата|время|мастер|ссылка)}/g, (m, k) => vars[k] || "");
+  // Личная ссылка на отзыв об этом визите (работает только после отметки «Пришёл»)
+  const reviewLink = (entryId) => location.origin + location.pathname.replace(/[^/]*$/, "") + "review.html?v=" + entryId;
 
   PAGES.notify = async () => {
     const t = today();
     const tomorrow = addDays(t, 1);
-    const [settings, tomorrowEntries] = await Promise.all([D.db.select("settings"), D.listEntries(tomorrow, tomorrow), loadClients()]);
+    const [settings, tomorrowEntries, recent, reviewed] = await Promise.all([D.db.select("settings"), D.listEntries(tomorrow, tomorrow),
+      D.listEntries(addDays(t, -3), t), D.db.select("reviews").catch(() => []), loadClients()]);
+    const reviewedIds = new Set(reviewed.map((r) => r.entry_id));
+    // Кто был за последние 3 дня и ещё не оставил отзыв
+    const askReview = recent.filter((e) => e.type === "booking" && e.status === "came" && !reviewedIds.has(e.id));
     const tpl = Object.assign({}, TPL);
     settings.forEach((s) => { if (tpl[s.key] !== undefined && s.value) tpl[s.key] = s.value; });
     const reminders = tomorrowEntries.filter((e) => e.type === "booking" && e.status === "booked");
@@ -1797,6 +1844,9 @@
         <section class="adm-card"><h2 class="adm-card__title">Дни рождения на неделе (${soon.length})</h2>
           <ul class="mail-list">${soon.map((c) => row("b" + c.key + t.slice(0, 4), c.name, c.phone, "день рождения: " + esc(dayShort(c.birthday)),
             fill(tpl.tpl_birthday, { "имя": c.name, "мастер": D.barberName(c.fav) }))).join("") || '<li class="adm-muted">Ближайшую неделю дней рождения нет. Даты добавляются в карточке клиента.</li>'}</ul></section>
+        <section class="adm-card adm-card--wide"><h2 class="adm-card__title">Попросить отзыв — были за 3 дня (${askReview.length})</h2>
+          <ul class="mail-list mail-list--cols">${askReview.map((e) => row("v" + e.id, e.name, e.phone, esc(dayShort(e.date)) + ", " + e.time + " · " + esc(D.barberName(e.barberId)) + " · " + esc(e.service),
+            fill(tpl.tpl_review, { "имя": e.name.split(" ")[0], "мастер": D.barberName(e.barberId), "ссылка": reviewLink(e.id) }))).join("") || '<li class="adm-muted">Нет новых визитов без отзыва. Ссылка на отзыв появляется после отметки «Пришёл».</li>'}</ul></section>
         <section class="adm-card adm-card--wide"><h2 class="adm-card__title">Давно не были — больше 45 дней (${lost.length})</h2>
           <ul class="mail-list mail-list--cols">${lost.map((c) => row("c" + c.key + c.last, c.name, c.phone, "последний визит: " + esc(dayShort(c.last)) + " · " + esc(D.barberName(c.fav)),
             fill(tpl.tpl_comeback, { "имя": c.name, "мастер": D.barberName(c.fav) }))).join("") || '<li class="adm-muted">Таких клиентов нет.</li>'}</ul></section>
@@ -1807,6 +1857,7 @@
         <label class="field"><span class="field__label">Напоминание о записи</span><textarea class="field__input adm-note" name="tpl_reminder">${esc(tpl.tpl_reminder)}</textarea></label>
         <label class="field"><span class="field__label">Поздравление с днём рождения</span><textarea class="field__input adm-note" name="tpl_birthday">${esc(tpl.tpl_birthday)}</textarea></label>
         <label class="field"><span class="field__label">«Давно не были»</span><textarea class="field__input adm-note" name="tpl_comeback">${esc(tpl.tpl_comeback)}</textarea></label>
+        <label class="field"><span class="field__label">Просьба оставить отзыв ({ссылка} — личная ссылка на отзыв)</span><textarea class="field__input adm-note" name="tpl_review">${esc(tpl.tpl_review)}</textarea></label>
         <p class="field-error" aria-live="polite"></p>
         <button type="submit" class="btn btn--primary">Сохранить тексты</button>
       </form>`;

@@ -97,131 +97,11 @@
     reveals.forEach((el) => el.classList.add("is-visible"));
   }
 
-  /* ---------- Жидкий эффект на карточках услуг ----------
-     Градиент «растекается» из точки, где курсор вошёл в карточку,
-     и мягко следует за ним. Фото и текст слегка смещаются (параллакс).
-     На сенсорных экранах эффект отключён. */
-  function initLiquidCards() {
-    $$(".service-card").forEach((card) => {
-      let rect = null;
-      let target = { x: 50, y: 50 };
-      let current = { x: 50, y: 50 };
-      let raf = null;
-      let active = false;
-
-      const toPercent = (e) => ({
-        x: ((e.clientX - rect.left) / rect.width) * 100,
-        y: ((e.clientY - rect.top) / rect.height) * 100
-      });
-
-      const tick = () => {
-        // Плавное «догоняющее» движение — без резких скачков
-        current.x += (target.x - current.x) * 0.12;
-        current.y += (target.y - current.y) * 0.12;
-        card.style.setProperty("--mx", current.x.toFixed(2) + "%");
-        card.style.setProperty("--my", current.y.toFixed(2) + "%");
-        const k = active ? 1 : 0;
-        card.style.setProperty("--tx", (((current.x - 50) / 50) * -8 * k).toFixed(2) + "px");
-        card.style.setProperty("--ty", (((current.y - 50) / 50) * -6 * k).toFixed(2) + "px");
-        const done = Math.abs(target.x - current.x) < 0.05 && Math.abs(target.y - current.y) < 0.05;
-        raf = done && !active ? null : requestAnimationFrame(tick);
-      };
-
-      card.addEventListener("pointerenter", (e) => {
-        if (!finePointer.matches || e.pointerType !== "mouse") return;
-        rect = card.getBoundingClientRect();
-        const p = toPercent(e);
-        // Стартуем ровно из точки входа — заливка начинается под курсором
-        target = { ...p };
-        current = { ...p };
-        card.style.setProperty("--mx", p.x + "%");
-        card.style.setProperty("--my", p.y + "%");
-        active = true;
-        card.classList.add("is-filled");
-        if (!raf) raf = requestAnimationFrame(tick);
-      });
-
-      card.addEventListener("pointermove", (e) => {
-        if (!active) return;
-        rect = card.getBoundingClientRect();
-        target = toPercent(e);
-      });
-
-      card.addEventListener("pointerleave", (e) => {
-        if (!active) return;
-        rect = card.getBoundingClientRect();
-        target = toPercent(e); // заливка «стекает» к точке выхода
-        active = false;
-        card.classList.remove("is-filled");
-        card.style.setProperty("--tx", "0px");
-        card.style.setProperty("--ty", "0px");
-        if (!raf) raf = requestAnimationFrame(tick);
-      });
-    });
-  }
-  /* ---------- Жидкий эффект на телефоне ----------
-     Наведения на телефоне нет, поэтому:
-     — карточка «заливается», когда доходит до середины экрана при прокрутке;
-     — при касании жидкость растекается от места, где коснулся палец;
-     — пока карточка залита, блик мягко «колышется», как жидкость. */
-  function initTouchLiquid() {
-    const cards = $$(".service-card");
-    const origin = new Map(); // карточка -> { x, y, t0 }
-    const active = new Set();
-    let raf = null;
-
-    const setPoint = (card, x, y) => {
-      card.style.setProperty("--mx", x.toFixed(2) + "%");
-      card.style.setProperty("--my", y.toFixed(2) + "%");
-    };
-
-    const loop = (now) => {
-      active.forEach((card) => {
-        const o = origin.get(card);
-        const t = (now - o.t0) / 1000;
-        setPoint(card, o.x + Math.sin(t * 0.9) * 7, o.y + Math.cos(t * 0.7) * 5);
-      });
-      raf = active.size ? requestAnimationFrame(loop) : null;
-    };
-
-    const fill = (card, x, y) => {
-      origin.set(card, { x, y, t0: performance.now() });
-      setPoint(card, x, y);
-      card.classList.add("is-filled");
-      active.add(card);
-      if (!raf) raf = requestAnimationFrame(loop);
-    };
-    const drain = (card) => {
-      card.classList.remove("is-filled");
-      active.delete(card);
-    };
-
-    // Заливка при прокрутке: середина экрана
-    const liquidObserver = new IntersectionObserver((entries) => {
-      entries.forEach((entry) => {
-        if (entry.isIntersecting) { if (!active.has(entry.target)) fill(entry.target, 50, 88); }
-        else drain(entry.target);
-      });
-    }, { rootMargin: "-40% 0px -40% 0px" });
-    cards.forEach((card) => liquidObserver.observe(card));
-
-    // Касание: жидкость растекается от пальца
-    cards.forEach((card) => {
-      card.addEventListener("pointerdown", (e) => {
-        if (e.pointerType === "mouse") return;
-        const r = card.getBoundingClientRect();
-        const x = ((e.clientX - r.left) / r.width) * 100;
-        const y = ((e.clientY - r.top) / r.height) * 100;
-        if (active.has(card)) origin.set(card, { x, y, t0: performance.now() });
-        else fill(card, x, y);
-      }, { passive: true });
-    });
-  }
-
-  if (!prefersReducedMotion) {
-    if (finePointer.matches) initLiquidCards();
-    else if ("IntersectionObserver" in window) initTouchLiquid();
-  }
+  /* ---------- Карточки услуг ----------
+     Эффект «как истории»: на телефоне карточка, на которой остановились,
+     выходит вперёд, а фото медленно приближается; соседние — чуть меньше.
+     На компьютере — мягкий подъём при наведении (см. style.css).
+     Логика — в drawStories() ниже, у ленты услуг. */
 
   /* ---------- Лёгкий параллакс интерьерного фото ---------- */
   const ritualImg = $(".ritual__img");
@@ -351,6 +231,8 @@
   // Выключенную в админке услугу на сайте не показываем.
   D.servicesReady.then(() => {
     renderServiceChoices();
+    // Должности мастеров из админки — на карточках и в окне записи
+    $$("[data-position]").forEach((el) => { const p = D.barberPosition(el.dataset.position); if (p) el.textContent = p; });
     $$(".service-card[data-service]").forEach((card) => {
       const s = SERVICES.find((x) => x.name === card.dataset.service);
       if (!s) { card.hidden = true; return; }
@@ -364,7 +246,92 @@
       }
       if (timeEl) timeEl.textContent = "Длительность: " + D.formatDuration(s.duration);
     });
+    drawStories();
   });
+
+  /* ---------- Услуги: лента как истории (вправо/влево) ---------- */
+  const svcTrack = $("#svcTrack");
+  const svcProgress = $("#svcProgress");
+  const svcPrev = $("#svcPrev");
+  const svcNext = $("#svcNext");
+  const storyCards = () => (svcTrack ? $$(".service-card", svcTrack).filter((c) => !c.hidden) : []);
+  const storyStep = () => {
+    const c = storyCards()[0];
+    const gap = parseFloat(getComputedStyle(svcTrack).columnGap) || 18;
+    return c ? c.getBoundingClientRect().width + gap : 300;
+  };
+  function drawStories() {
+    if (!svcTrack || !svcProgress) return;
+    const list = storyCards();
+    const atEnd = svcTrack.scrollLeft + svcTrack.clientWidth >= svcTrack.scrollWidth - 4;
+    const active = atEnd ? list.length - 1 : Math.min(list.length - 1, Math.round(svcTrack.scrollLeft / storyStep()));
+    if (svcProgress.children.length !== list.length) {
+      svcProgress.innerHTML = list.map((c, i) =>
+        `<button type="button" class="stories-progress__seg" data-i="${i}" aria-label="${escHtml(c.dataset.service || "Услуга " + (i + 1))}"><i></i></button>`).join("");
+    }
+    $$(".stories-progress__seg", svcProgress).forEach((s, i) => {
+      s.classList.toggle("is-done", i <= active);
+      s.setAttribute("aria-current", i === active ? "true" : "false");
+    });
+    if (svcPrev) svcPrev.disabled = svcTrack.scrollLeft <= 2;
+    if (svcNext) svcNext.disabled = atEnd;
+
+    // Телефон: карточка ближе всех к центру ленты — «текущая история»
+    const phone = phoneStrip.matches;
+    const mid = svcTrack.getBoundingClientRect().left + svcTrack.clientWidth / 2;
+    let current = null, best = Infinity;
+    if (phone) list.forEach((c) => {
+      const r = c.getBoundingClientRect();
+      const d = Math.abs(r.left + r.width / 2 - mid);
+      if (d < best) { best = d; current = c; }
+    });
+    list.forEach((c) => {
+      const isCur = phone && c === current;
+      if (isCur && !c.classList.contains("is-current")) {
+        // перезапуск медленного приближения фото при каждом новом показе
+        c.classList.remove("is-current"); void c.offsetWidth;
+      }
+      c.classList.toggle("is-current", isCur);
+      c.classList.toggle("is-side", phone && !isCur);
+    });
+  }
+  const phoneStrip = window.matchMedia("(max-width: 680px)");
+  if (svcTrack) {
+    // В ленте карточки видны сразу: появление при прокрутке страницы им не нужно
+    // (иначе карточки за краем ленты оставались бы прозрачными)
+    $$(".service-card", svcTrack).forEach((c, i) => {
+      c.classList.remove("reveal");
+      c.classList.add("is-visible");
+      c.style.setProperty("--i", Math.min(i, 6));
+    });
+    // Появление: когда лента доходит до экрана, карточки по очереди влетают справа
+    if (!prefersReducedMotion) {
+      svcTrack.classList.add("stories-enter");
+      let entered = false;
+      const enter = () => {
+        if (entered) return;
+        entered = true;
+        window.removeEventListener("scroll", check);
+        svcTrack.classList.add("is-in");
+        // после появления — обычное поведение ленты (подъём, «текущая история»)
+        setTimeout(() => svcTrack.classList.remove("stories-enter", "is-in"), 1800);
+      };
+      const check = () => { if (svcTrack.getBoundingClientRect().top < window.innerHeight * 0.85) enter(); };
+      window.addEventListener("scroll", check, { passive: true });
+      check();
+      setTimeout(enter, 6000); // подстраховка: карточки появятся в любом случае
+    }
+    svcTrack.addEventListener("scroll", drawStories, { passive: true });
+    if (phoneStrip.addEventListener) phoneStrip.addEventListener("change", drawStories);
+    window.addEventListener("resize", drawStories);
+    if (svcPrev) svcPrev.addEventListener("click", () => svcTrack.scrollBy({ left: -storyStep(), behavior: "smooth" }));
+    if (svcNext) svcNext.addEventListener("click", () => svcTrack.scrollBy({ left: storyStep(), behavior: "smooth" }));
+    svcProgress.addEventListener("click", (e) => {
+      const seg = e.target.closest("[data-i]");
+      if (seg) svcTrack.scrollTo({ left: Number(seg.dataset.i) * storyStep(), behavior: "smooth" });
+    });
+    drawStories();
+  }
 
   const masterChoices = $("#masterChoices");
   MASTERS.forEach((m, i) => {
@@ -372,7 +339,8 @@
     label.className = "choice choice--master";
     label.innerHTML = `
       <input type="radio" name="master" value="${m.id}" id="mst-${i}">
-      <span class="choice__name">${m.name}</span>`;
+      <span class="choice__name">${m.name}</span>
+      ${m.position ? `<span class="choice__pos" data-position="${m.id}">${m.position}</span>` : ""}`;
     if (m.id === ANY) {
       label.querySelector(".choice__name").style.cssText = "font-family:var(--font-sans);font-size:15px;";
     }
@@ -481,7 +449,7 @@
   function renderSummary() {
     summaryBox.innerHTML = `
       <span><strong>Услуга:</strong> ${state.service} — ${priceOf(state.service)}</span>
-      <span><strong>Мастер:</strong> ${masterName(state.master)}</span>
+      <span><strong>Мастер:</strong> ${masterName(state.master)}${D.barberPosition(state.master) ? " · " + D.barberPosition(state.master) : ""}</span>
       <span><strong>Когда:</strong> ${formatDate(state.date)}, ${state.time}</span>`;
   }
 
@@ -573,7 +541,7 @@
     const rows = [
       ["Услуга", state.service],
       ["Стоимость", priceOf(state.service)],
-      ["Мастер", D.barberName(entry.barberId)],
+      ["Мастер", D.barberName(entry.barberId) + (D.barberPosition(entry.barberId) ? " · " + D.barberPosition(entry.barberId) : "")],
       ["Дата", formatDate(state.date)],
       ["Время", `${entry.time}–${D.toTime(D.toMin(entry.time) + entry.duration)}`],
       ["Имя", nameInput.value.trim()],
@@ -734,4 +702,32 @@
       panel.reset();
     });
   });
+
+  /* ---------- Отзывы и рейтинг (только настоящие, от клиентов после визита) ---------- */
+  const starsText = (n) => "★★★★★".slice(0, n) + "☆☆☆☆☆".slice(0, 5 - n);
+  const reviewWord = (n) => {
+    const m10 = n % 10, m100 = n % 100;
+    if (m10 === 1 && m100 !== 11) return "отзыв";
+    if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return "отзыва";
+    return "отзывов";
+  };
+  (async function loadReviews() {
+    const ratingEl = $("#ratingValue");
+    const track = $("#reviewsTrack");
+    try {
+      const [rating, list] = await Promise.all([D.getRating(), D.getReviews()]);
+      if (ratingEl && rating.total) {
+        ratingEl.innerHTML = `<span class="stars" aria-hidden="true">★</span> ${rating.avg.toLocaleString("ru-RU", { minimumFractionDigits: 1 })} · ${rating.total} ${reviewWord(rating.total)}`;
+        ratingEl.setAttribute("aria-label", `Рейтинг ${rating.avg} из 5, ${rating.total} ${reviewWord(rating.total)}`);
+      }
+      if (track && list.length) {
+        track.innerHTML = list.map((r) => `
+          <article class="review-card">
+            <span class="review-card__stars stars" aria-label="Оценка ${r.rating} из 5">${starsText(r.rating)}</span>
+            ${r.text ? `<p class="review-card__text">${escHtml(r.text)}</p>` : ""}
+            <p class="review-card__who"><strong>${escHtml(r.client_name || "Клиент")}</strong> · мастер ${escHtml(r.barber_name || "")} · ${new Date(r.created_at).toLocaleDateString("ru-RU", { day: "numeric", month: "long" })}</p>
+          </article>`).join("");
+      }
+    } catch (e) { /* без сети отзывы просто не показываем */ }
+  })();
 })();

@@ -12,8 +12,7 @@ insert into public.staff (user_id, role, barber_id)
 select u.id, s.role, s.barber_id
 from (values
   ('aslan.barber@gmail.com',    'barber', 'aslan'),
-  ('iskandar.barber@gmail.com', 'barber', 'iskandar'),
-  ('akbar.barber@gmail.com',    'barber', 'akbar'),
+  ('ismoil.barber@gmail.com',   'barber', 'ismoil'),
   ('salim.barber@gmail.com',    'barber', 'salim'),
   ('owner.barber@gmail.com',    'owner',  null)
 ) as s (email, role, barber_id)

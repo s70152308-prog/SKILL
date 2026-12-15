@@ -83,7 +83,7 @@
         <div class="infobar__item reveal">
           <span class="infobar__label">Адрес</span>
           <!-- Адрес: при переезде измените здесь и в разделе «Контакты» -->
-          <span class="infobar__value">г. Душанбе, ул. Айни, 71</span>
+          <span class="infobar__value">г. Душанбе, ул. Айни, 71/48</span>
         </div>
         <div class="infobar__item reveal">
           <span class="infobar__label">Часы работы</span>
@@ -92,8 +92,8 @@
         </div>
         <div class="infobar__item reveal">
           <span class="infobar__label">Рейтинг</span>
-          <!-- ЗАМЕНИТЕ: реальный рейтинг и источник (например, Google / 2ГИС) -->
-          <span class="infobar__value placeholder">[Рейтинг и источник — указать]</span>
+          <!-- Рейтинг считается из отзывов клиентов, которые были на визите -->
+          <a href="#reviews" class="infobar__value infobar__rating" id="ratingValue">Отзывы клиентов</a>
         </div>
         <div class="infobar__item infobar__item--cta reveal">
           <a href="#booking" class="link-arrow" data-open-booking>Выбрать время <span aria-hidden="true">→</span></a>
@@ -112,8 +112,16 @@
           </p>
         </div>
 
+        <!-- Лента услуг как истории: листается вправо и влево -->
+        <div class="stories-bar">
+          <div class="stories-progress" id="svcProgress" aria-label="Услуги"></div>
+          <div class="stories-arrows">
+            <button type="button" class="stories-arrow" id="svcPrev" aria-label="Предыдущая услуга">‹</button>
+            <button type="button" class="stories-arrow" id="svcNext" aria-label="Следующая услуга">›</button>
+          </div>
+        </div>
         <!-- ЗАМЕНИТЕ ФОТО И ДЛИТЕЛЬНОСТЬ: в каждой карточке ниже -->
-        <div class="services__grid">
+        <div class="services__grid" id="svcTrack" tabindex="0" aria-label="Услуги — листайте вправо и влево">
 
           <article class="service-card service-card--wide reveal" data-service="Классическая стрижка">
             <div class="service-card__media">
@@ -259,37 +267,31 @@
           <article class="master reveal">
             <div class="master__photo">
               <img class="media-img" loading="lazy"
-                   src="https://images.unsplash.com/photo-1567894340315-735d7c361db0?auto=format&fit=crop&w=800&q=80"
+                   src="https://images.unsplash.com/photo-1596728325488-58c87691e9af?auto=format&fit=crop&w=800&h=1066&q=80"
                    alt="Мастер Аслан — фото-заглушка">
             </div>
             <h3 class="master__name">Аслан</h3>
+            <p class="master__pos" data-position="aslan">TOP Barber</p>
             <button type="button" class="master__book" data-book-master="aslan">Записаться к мастеру</button>
           </article>
           <article class="master reveal">
             <div class="master__photo">
               <img class="media-img" loading="lazy"
-                   src="https://images.unsplash.com/photo-1534297635766-a262cdcb8ee4?auto=format&fit=crop&w=800&q=80"
-                   alt="Мастер Искандар — фото-заглушка">
+                   src="https://images.unsplash.com/photo-1517832606299-7ae9b720a186?auto=format&fit=crop&w=800&h=1066&q=80"
+                   alt="Мастер Исмоил — фото-заглушка">
             </div>
-            <h3 class="master__name">Искандар</h3>
-            <button type="button" class="master__book" data-book-master="iskandar">Записаться к мастеру</button>
+            <h3 class="master__name">Исмоил</h3>
+            <p class="master__pos" data-position="ismoil">PRO Barber</p>
+            <button type="button" class="master__book" data-book-master="ismoil">Записаться к мастеру</button>
           </article>
           <article class="master reveal">
             <div class="master__photo">
               <img class="media-img" loading="lazy"
-                   src="https://images.unsplash.com/photo-1620331311520-246422fd82f9?auto=format&fit=crop&w=800&q=80"
-                   alt="Мастер Акбар — фото-заглушка">
-            </div>
-            <h3 class="master__name">Акбар</h3>
-            <button type="button" class="master__book" data-book-master="akbar">Записаться к мастеру</button>
-          </article>
-          <article class="master reveal">
-            <div class="master__photo">
-              <img class="media-img" loading="lazy"
-                   src="https://images.unsplash.com/photo-1593702288056-7927b442d0fa?auto=format&fit=crop&w=800&q=80"
+                   src="https://images.unsplash.com/photo-1622296089863-eb7fc530daa8?auto=format&fit=crop&w=800&h=1066&q=80"
                    alt="Мастер Салим — фото-заглушка">
             </div>
             <h3 class="master__name">Салим</h3>
+            <p class="master__pos" data-position="salim">Barber</p>
             <button type="button" class="master__book" data-book-master="salim">Записаться к мастеру</button>
           </article>
         </div>
@@ -420,6 +422,22 @@
       </div>
     </section>
 
+    <!-- ============ ОТЗЫВЫ ============ -->
+    <section class="section reviews" id="reviews">
+      <div class="container">
+        <div class="section__head">
+          <p class="eyebrow reveal">Отзывы</p>
+          <h2 class="section__title reveal">Что говорят <em>клиенты</em></h2>
+          <p class="section__lead reveal" id="reviewsLead">Отзыв может оставить только тот, кто был у нас: после визита клиенту приходит личная ссылка.</p>
+        </div>
+        <div class="services__grid reviews__track" id="reviewsTrack" tabindex="0" aria-label="Отзывы — листайте вправо и влево">
+          <article class="review-card review-card--empty">
+            <p class="review-card__text">Скоро здесь появятся первые отзывы наших клиентов.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
     <!-- ============ КОНТАКТЫ ============ -->
     <section class="section contacts" id="contacts">
       <div class="container contacts__grid">
@@ -430,7 +448,7 @@
         <dl class="contacts__list">
           <div class="reveal">
             <dt>Адрес</dt>
-            <dd>г. Душанбе, ул. Айни, 71</dd>
+            <dd>г. Душанбе, ул. Айни, 71/48</dd>
           </div>
           <div class="reveal">
             <dt>Телефон</dt>
