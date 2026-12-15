@@ -1,5 +1,5 @@
 // =========================================================
-//  SKIL BARBERS — Edge Function «notify-booking»
+//  SKILL BARBERSHOP — Edge Function «notify-booking»
 //  Отправляет push-уведомление мастеру (и владельцу) о новой записи.
 //  Вставляется в Supabase: Edge Functions → Deploy a new function → Via Editor.
 //

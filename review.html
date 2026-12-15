@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Отзыв о визите — SKIL BARBERS</title>
+  <title>Отзыв о визите — SKILL BARBERSHOP</title>
   <meta name="robots" content="noindex">
   <meta name="theme-color" content="#0b140f">
   <link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
@@ -44,9 +44,9 @@
 <body>
   <main class="login review-page">
     <div class="login__card" id="card">
-      <a href="index.html" class="logo" aria-label="SKIL BARBERS — на сайт" style="margin-bottom:22px">
+      <a href="index.html" class="logo" aria-label="SKILL BARBERSHOP — на сайт" style="margin-bottom:22px">
         <span class="logo__mark">S</span>
-        <span class="logo__text">SKIL <em>BARBERS</em></span>
+        <span class="logo__text">SKILL <em>BARBERSHOP</em></span>
       </a>
       <p class="eyebrow">Отзыв о визите</p>
       <h1 class="login__title" id="title">Загружаем…</h1>
@@ -73,7 +73,7 @@
       </form>
 
       <div id="after" hidden>
-        <a href="index.html" class="btn btn--primary btn--block btn--lg">На сайт SKIL BARBERS</a>
+        <a href="index.html" class="btn btn--primary btn--block btn--lg">На сайт SKILL BARBERSHOP</a>
       </div>
     </div>
   </main>
@@ -120,7 +120,7 @@
         $("#send").disabled = true;
         try {
           await D.submitReview(id, Number(checked.value), $("#text").value.trim());
-          finish("Спасибо за отзыв!", "Нам важно ваше мнение. Ждём вас снова в SKIL BARBERS.");
+          finish("Спасибо за отзыв!", "Нам важно ваше мнение. Ждём вас снова в SKILL BARBERSHOP.");
         } catch (err) {
           if (err.message === "taken") finish("Спасибо!", "Вы уже оставили отзыв об этом визите.");
           else { $("#error").textContent = "Не удалось отправить. Проверьте интернет и попробуйте ещё раз."; $("#send").disabled = false; }

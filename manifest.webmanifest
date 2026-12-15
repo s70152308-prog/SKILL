@@ -1,7 +1,7 @@
 {
-  "name": "SKIL BARBERS — кабинет",
-  "short_name": "Skil Barbers",
-  "description": "Записи клиентов и расписание мастеров SKIL BARBERS",
+  "name": "SKILL BARBERSHOP — кабинет",
+  "short_name": "Skill Barbershop",
+  "description": "Записи клиентов и расписание мастеров SKILL BARBERSHOP",
   "lang": "ru",
   "start_url": "barber.html",
   "scope": "./",

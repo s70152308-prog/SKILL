@@ -1,5 +1,5 @@
 /* =========================================================
-   SKIL BARBERS — подключение к общей базе (Supabase)
+   SKILL BARBERSHOP — подключение к общей базе (Supabase)
 
    Вставьте сюда два значения из Supabase:
    Project Settings → API Keys (или Data API)
