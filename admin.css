@@ -83,7 +83,7 @@
 .jr {
   display: grid;
   grid-template-columns: 64px repeat(var(--cols, 4), minmax(150px, 1fr));
-  grid-template-rows: auto repeat(var(--rows, 24), 30px);
+  grid-template-rows: auto repeat(var(--rows, 24), 46px);
   min-width: calc(64px + var(--cols, 4) * 150px);
 }
 .jr__corner { grid-column: 1; grid-row: 1; position: sticky; left: 0; z-index: 4; background: #fff; border-bottom: 1px solid var(--line-dark); }
@@ -837,3 +837,12 @@ textarea.field__input { font-family: var(--font-sans); }
 .daycash__row strong { color: var(--ink); font-variant-numeric: tabular-nums; }
 .daycash__row--total { margin-top: 4px; background: var(--forest-900); color: rgba(244, 238, 227, 0.75); }
 .daycash__row--total strong { color: var(--cream); }
+
+/* Журнал: имя, телефон и услуга видны даже у короткой записи (30 мин и меньше) */
+.jr__phone { font-size: 12px; font-weight: 600; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.jr__svc { color: var(--ink); }
+.jr__entry--short { justify-content: center; gap: 0; padding: 3px 8px; }
+.jr__entry--short .jr__line { display: block; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.jr__entry--short strong { font-size: 13px; }
+.jr__entry--short .jr__svc { font-size: 11.5px; color: var(--ink-soft); }
+.jr__entry:not(.jr__entry--short) .jr__svc { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }

@@ -357,9 +357,11 @@
           <form class="booking-form" id="bookingForm" novalidate>
             <!-- Шаг 1 -->
             <fieldset class="booking-step is-active" data-step="1">
-              <legend class="booking-step__title">Выберите услугу</legend>
+              <legend class="booking-step__title">Выберите услуги</legend>
+              <p class="booking-step__hint">Можно отметить несколько — например, стрижку и бороду. Сумма посчитается внизу.</p>
               <div class="choice-list" id="serviceChoices"></div>
               <p class="field-error" data-error="service" aria-live="polite"></p>
+              <div class="svc-total" id="svcTotal" aria-live="polite" hidden></div>
             </fieldset>
 
             <!-- Шаг 2 -->

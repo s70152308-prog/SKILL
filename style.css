@@ -2005,3 +2005,48 @@ em { font-style: italic; }
   background:
     repeating-linear-gradient(115deg, rgba(244, 238, 227, 0.025) 0 1px, transparent 1px 22px);
 }
+
+/* ---------- Запись: несколько услуг и итоговая сумма ---------- */
+.booking-step__hint { margin: -6px 0 16px; font-size: 14px; color: var(--ink-soft); }
+.choice:has(input[type="checkbox"]) { padding-left: 54px; }
+.choice:has(input[type="checkbox"])::before {
+  content: "";
+  position: absolute;
+  left: 20px;
+  top: 50%;
+  width: 20px;
+  height: 20px;
+  margin-top: -10px;
+  border: 1.5px solid var(--sand-600);
+  border-radius: 6px;
+  background: #fff center / 14px no-repeat;
+  transition: background-color 0.2s, border-color 0.2s;
+}
+.choice:has(input[type="checkbox"]:checked)::before,
+.choice.is-checked:has(input[type="checkbox"])::before {
+  border-color: var(--bronze-light);
+  background-color: var(--bronze-light);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23142019' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7'/%3E%3C/svg%3E");
+}
+.svc-total {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 16px;
+  margin-top: 14px;
+  padding: 14px 18px;
+  border-radius: 16px;
+  background: var(--forest-900);
+  color: var(--cream);
+  box-shadow: 0 -12px 24px -12px rgba(0, 0, 0, 0.35);
+}
+.svc-total[hidden] { display: none; }
+.svc-total__info { font-size: 14px; color: rgba(244, 238, 227, 0.75); }
+.svc-total__sum { display: inline-flex; align-items: baseline; gap: 8px; }
+.svc-total__sum > span { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: rgba(244, 238, 227, 0.6); }
+.svc-total__sum strong { font-family: var(--font-serif); font-size: 24px; font-weight: 600; color: var(--bronze-light); white-space: nowrap; }
+.svc-total__sum small { font-family: var(--font-sans); font-size: 11px; font-weight: 700; letter-spacing: 0.06em; color: rgba(244, 238, 227, 0.65); }

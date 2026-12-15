@@ -226,13 +226,40 @@
       const label = document.createElement("label");
       label.className = "choice";
       label.innerHTML = `
-        <input type="radio" name="service" value="${escHtml(s.name)}" id="svc-${i}">
+        <input type="checkbox" name="service" value="${escHtml(s.name)}" id="svc-${i}">
         <span class="choice__name">${escHtml(s.name)}</span>
         <span class="choice__price">${priceBadge(s)}</span>`;
-      if (s.name === state.service) label.querySelector("input").checked = true;
+      if (pickedServices().includes(s.name)) label.querySelector("input").checked = true;
       serviceChoices.appendChild(label);
     });
-    if (state.service && !SERVICES.some((s) => s.name === state.service)) state.service = "";
+    setServices(pickedServices().filter((n) => SERVICES.some((s) => s.name === n)));
+  }
+
+  // Выбранные услуги (можно несколько) хранятся строкой «Услуга 1 + Услуга 2»
+  const MAX_SERVICES = 4;
+  const pickedServices = () => (state.service ? state.service.split(D.SERVICE_SEP) : []);
+  function setServices(list) {
+    state.service = list.join(D.SERVICE_SEP);
+    renderServiceTotal();
+  }
+  // Итог под списком услуг: сколько выбрано, общее время и сумма
+  function renderServiceTotal() {
+    const box = $("#svcTotal");
+    if (!box) return;
+    const list = pickedServices();
+    box.hidden = !list.length;
+    if (!list.length) { box.innerHTML = ""; return; }
+    const t = D.serviceTotals(state.service);
+    const exact = state.master && state.master !== ANY ? D.servicePrice(state.service, state.master) : null;
+    let sum;
+    if (exact != null) sum = `${exact.toLocaleString("ru-RU")} <small>сомони</small>`;
+    else if (!t || (t.pro == null && t.top == null)) sum = "уточнить";
+    else if (t.top == null || t.pro === t.top) sum = `${t.pro.toLocaleString("ru-RU")} <small>сомони</small>`;
+    else sum = `<small>PRO</small> ${t.pro.toLocaleString("ru-RU")} · <small>TOP</small> ${t.top.toLocaleString("ru-RU")} <small>сомони</small>`;
+    const n = list.length;
+    box.innerHTML = `
+      <span class="svc-total__info">Выбрано ${n} ${n === 1 ? "услуга" : n < 5 ? "услуги" : "услуг"} · ${D.formatDuration(D.serviceDuration(state.service))}</span>
+      <span class="svc-total__sum"><span>Итого</span> <strong>${sum}</strong></span>`;
   }
   // «PRO 90 · TOP 120 сомони» или одна цена, если у всех мастеров одинаково
   function priceBadge(s) {
@@ -388,7 +415,13 @@
   form.addEventListener("change", (e) => {
     const t = e.target;
     if (t.name === "service") {
-      state.service = t.value;
+      const checked = $$('input[name="service"]:checked', serviceChoices).map((i) => i.value);
+      if (checked.length > MAX_SERVICES) {
+        t.checked = false;
+        errorOf("service").textContent = `Можно выбрать до ${MAX_SERVICES} услуг за один визит.`;
+        return;
+      }
+      setServices(checked);
       errorOf("service").textContent = "";
       syncCheckedClass(serviceChoices);
     }
@@ -396,6 +429,7 @@
       state.master = t.value;
       errorOf("master").textContent = "";
       syncCheckedClass(masterChoices);
+      renderServiceTotal();
       if (state.date) renderSlots();
     }
     if (t === dateInput) {
@@ -481,13 +515,13 @@
 
   function renderSummary() {
     summaryBox.innerHTML = `
-      <span><strong>Услуга:</strong> ${state.service} — ${priceOf(state.service)}</span>
+      <span><strong>${pickedServices().length > 1 ? "Услуги" : "Услуга"}:</strong> ${escHtml(state.service)} — ${priceOf(state.service)}</span>
       <span><strong>Мастер:</strong> ${masterName(state.master)}${D.barberPosition(state.master) ? " · " + D.barberPosition(state.master) : ""}</span>
       <span><strong>Когда:</strong> ${formatDate(state.date)}, ${state.time}</span>`;
   }
 
   function validateStep(step) {
-    if (step === 1 && !state.service) { errorOf("service").textContent = "Выберите услугу"; return false; }
+    if (step === 1 && !state.service) { errorOf("service").textContent = "Выберите хотя бы одну услугу"; return false; }
     if (step === 2 && !state.master) { errorOf("master").textContent = "Выберите мастера"; return false; }
     if (step === 3) {
       if (!state.date) { errorOf("datetime").textContent = "Выберите дату"; dateInput.classList.add("is-invalid"); return false; }
@@ -572,7 +606,7 @@
     }
 
     const rows = [
-      ["Услуга", state.service],
+      [pickedServices().length > 1 ? "Услуги" : "Услуга", state.service],
       ["Стоимость", priceOf(state.service, entry.barberId)],
       ["Мастер", D.barberName(entry.barberId) + (D.barberPosition(entry.barberId) ? " · " + D.barberPosition(entry.barberId) : "")],
       ["Дата", formatDate(state.date)],
@@ -603,6 +637,7 @@
   function resetBooking() {
     form.reset();
     Object.assign(state, { step: 1, service: "", master: "", date: "", time: "" });
+    renderServiceTotal();
     $$(".is-invalid", form).forEach((el) => el.classList.remove("is-invalid"));
     $$(".field-error", form).forEach((el) => (el.textContent = ""));
     syncCheckedClass(serviceChoices);
@@ -634,8 +669,9 @@
   $$("[data-book-service]").forEach((btn) => {
     btn.addEventListener("click", () => {
       if (!confirmBox.hidden) resetBooking();
-      selectRadio("service", btn.dataset.bookService);
-      goToStep(2);
+      const name = btn.dataset.bookService;
+      if (!pickedServices().includes(name)) selectRadio("service", name);
+      goToStep(1);
       openBooking();
     });
   });

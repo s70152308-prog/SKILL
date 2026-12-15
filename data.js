@@ -65,9 +65,13 @@
     return b ? b.position || "" : "";
   }
 
+  // Несколько услуг в одной записи: «Мужская стрижка + Моделирование бороды»
+  const SERVICE_SEP = " + ";
+  const serviceParts = (name) => String(name || "").split(SERVICE_SEP).map((n) => SERVICES.find((x) => x.name === n.trim()));
   function serviceDuration(name) {
-    const s = SERVICES.find((x) => x.name === name);
-    return s ? s.duration : SLOT_STEP;
+    const parts = serviceParts(name);
+    if (!parts.length || parts.some((s) => !s)) return SLOT_STEP;
+    return parts.reduce((sum, s) => sum + s.duration, 0);
   }
 
   // Свободен ли барбер в это время (с учётом длительности и закрытия)
@@ -129,22 +133,31 @@
   // Цена услуги у мастера: TOP Barber — цена TOP, остальные — PRO.
   // barberId "any" или пусто — диапазон «90 / 120 сомони».
   function servicePrice(name, barberId) {
-    const s = SERVICES.find((x) => x.name === name);
-    if (!s) return null;
+    const parts = serviceParts(name);
+    if (!parts.length || parts.some((s) => !s)) return null;
     const b = BARBERS.find((x) => x.id === barberId);
     if (!b) return null;
-    return /^top/i.test(b.position || "") ? s.priceTop : s.priceValue;
+    const top = /^top/i.test(b.position || "");
+    const vals = parts.map((s) => (top ? s.priceTop : s.priceValue));
+    return vals.some((v) => v == null) ? null : vals.reduce((a, v) => a + Number(v), 0);
+  }
+  // Сумма для «любого мастера»: PRO и TOP отдельно
+  function serviceTotals(name) {
+    const parts = serviceParts(name);
+    if (!parts.length || parts.some((s) => !s)) return null;
+    const sum = (k) => (parts.some((s) => s[k] == null) ? null : parts.reduce((a, s) => a + Number(s[k]), 0));
+    return { pro: sum("priceValue"), top: sum("priceTop") };
   }
   function servicePriceText(name, barberId) {
-    const s = SERVICES.find((x) => x.name === name);
-    if (!s) return "";
+    const t = serviceTotals(name);
+    if (!t) return "";
     const v = servicePrice(name, barberId);
-    return v == null ? s.price : formatPrice(v);
+    return v == null ? priceRange(t.pro, t.top) : formatPrice(v);
   }
 
   const common = {
     BARBERS, SERVICES, HOURS, SLOT_STEP,
-    toMin, toTime, localISO, slotTimes, barberName, barberPosition, serviceDuration, isSlotFree, isPast,
+    toMin, toTime, localISO, slotTimes, barberName, barberPosition, serviceDuration, isSlotFree, isPast, serviceTotals, SERVICE_SEP,
     formatPrice, formatDuration, servicePrice, servicePriceText,
     /* Подписка на изменения (новые записи, отметки «занято») */
     subscribe(cb) { listeners.push(cb); startWatching(); }

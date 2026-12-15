@@ -637,10 +637,19 @@
       const place = `grid-column:${col + 2};grid-row:${Math.floor((start - OPEN) / HALF) + 2} / span ${Math.max(1, Math.ceil((end - start) / HALF))}`;
       if (e.type === "booking") {
         const paid = e.status === "came" && e.payMethod ? " · " + METHODS[e.payMethod].toLowerCase() : "";
-        parts.push(`<button type="button" class="jr__entry jr__entry--${e.status}" style="${place}" data-id="${e.id}">
+        const priceTxt = e.price != null ? " · " + money(e.price) + " с." : "";
+        const tip = `${e.time}–${endOf(e)} · ${STATUS[e.status]}\n${e.name}${e.phone ? ", " + e.phone : ""}\n${e.service}${priceTxt}${paid}`;
+        const short = end - start <= HALF;
+        parts.push(short
+          ? `<button type="button" class="jr__entry jr__entry--short jr__entry--${e.status}" style="${place}" data-id="${e.id}" title="${esc(tip)}">
+          <span class="jr__line"><strong>${esc(e.name)}</strong>${e.phone ? ` <span class="jr__phone">${esc(e.phone)}</span>` : ""}</span>
+          <span class="jr__line jr__svc">${e.time} · ${esc(e.service)}${priceTxt}${paid}</span>
+        </button>`
+          : `<button type="button" class="jr__entry jr__entry--${e.status}" style="${place}" data-id="${e.id}" title="${esc(tip)}">
           <span class="jr__when">${e.time}–${endOf(e)} · ${STATUS[e.status]}${e.source === "admin" ? " · админ" : ""}</span>
           <strong>${esc(e.name)}</strong>
-          <span>${esc(e.service)}${e.price != null ? " · " + money(e.price) + " с." : ""}${paid}</span>
+          ${e.phone ? `<span class="jr__phone">${esc(e.phone)}</span>` : ""}
+          <span class="jr__svc">${esc(e.service)}${priceTxt}${paid}</span>
         </button>`);
       } else {
         const whole = e.duration >= CLOSE - OPEN;
