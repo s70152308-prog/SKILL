@@ -659,7 +659,17 @@
 
     // Дата — крупно вверху страницы, рядом переключение дней
     const isToday = view.date === today();
-    $("#pageTitle").textContent = dayLong(view.date).replace(/^./, (c) => c.toUpperCase());
+    const total = cash + card + transfer;
+    $("#pageTitle").innerHTML = `<span>${esc(dayLong(view.date).replace(/^./, (c) => c.toUpperCase()))}</span>
+      <span class="daycash">
+        <button type="button" class="daycash__btn" id="dayCashBtn" aria-expanded="false" aria-controls="dayCashPop" title="Касса за день: нажмите, чтобы увидеть подробно">${isToday ? "Сегодня" : "За день"} <strong>${money(total)} с.</strong></button>
+        <span class="daycash__pop" id="dayCashPop" role="dialog" aria-label="Касса за день" hidden>
+          <span class="daycash__row"><span>Наличные</span><strong>${money(cash)} с.</strong></span>
+          <span class="daycash__row"><span>Карта</span><strong>${money(card)} с.</strong></span>
+          <span class="daycash__row"><span>Перевод</span><strong>${money(transfer)} с.</strong></span>
+          <span class="daycash__row daycash__row--total"><span>${isToday ? "Заработали сегодня" : "Итого за день"}</span><strong>${money(total)} сомони</strong></span>
+        </span>
+      </span>`;
     $("#pageCrumb").textContent = "Журнал записи" + (isToday ? " · сегодня" : "");
     $("#pageActions").innerHTML = `
       <div class="adm-date adm-date--head">
@@ -671,12 +681,6 @@
       <button type="button" class="btn btn--primary" id="addEntryBtn">+ Запись</button>`;
 
     page.innerHTML = `
-      <section class="cashday" aria-label="Касса за день">
-        <div class="cashday__item"><span>Наличные</span><strong>${money(cash)} с.</strong></div>
-        <div class="cashday__item"><span>Карта</span><strong>${money(card)} с.</strong></div>
-        <div class="cashday__item"><span>Перевод</span><strong>${money(transfer)} с.</strong></div>
-        <div class="cashday__item cashday__item--total"><span>${isToday ? "Заработали сегодня" : "Итого за день"}</span><strong>${money(cash + card + transfer)} сомони</strong></div>
-      </section>
       <ul class="adm-sum">
         <li><strong>${bookings.length}</strong> ${plural(bookings.length, "запись", "записи", "записей")}</li>
         <li><strong>${came.length}</strong> пришли</li>
@@ -687,6 +691,11 @@
       <div class="jr-wrap"><div class="jr" id="jrGrid" style="--cols:${D.BARBERS.length};--rows:${(CLOSE - OPEN) / HALF}">${parts.join("")}</div></div>
       <p class="adm-hint">Нажмите на свободное время, чтобы записать клиента или поставить перерыв. Нажмите на запись, чтобы отметить визит, провести оплату, перенести или отменить.</p>`;
 
+    const pop = $("#dayCashPop"), popBtn = $("#dayCashBtn");
+    const togglePop = (open) => { pop.hidden = !open; popBtn.setAttribute("aria-expanded", String(open)); };
+    popBtn.addEventListener("click", (e) => { e.stopPropagation(); togglePop(pop.hidden); });
+    document.addEventListener("click", (e) => { if (!pop.hidden && !e.target.closest(".daycash")) togglePop(false); });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !pop.hidden) togglePop(false); });
     $("#dayPrev").addEventListener("click", () => { view.date = addDays(view.date, -1); renderPage(); });
     $("#dayNext").addEventListener("click", () => { view.date = addDays(view.date, 1); renderPage(); });
     if ($("#dayToday")) $("#dayToday").addEventListener("click", () => { view.date = today(); renderPage(); });

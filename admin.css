@@ -781,24 +781,7 @@ textarea.field__input { font-family: var(--font-sans); }
 .adm-date--head { display: flex; align-items: center; gap: 6px; }
 .adm-date__cal { position: relative; display: inline-flex; align-items: center; cursor: pointer; }
 .adm-date__cal input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
-.cashday { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-.cashday__item {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 16px 18px;
-  border: 1px solid var(--line-dark);
-  border-radius: 16px;
-  background: #fff;
-}
-.cashday__item span { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-soft); }
-.cashday__item strong { font: 600 26px/1.2 var(--font-sans); font-variant-numeric: tabular-nums; }
-.cashday__item--total { background: var(--forest-900); border-color: var(--forest-900); }
-.cashday__item--total span { color: rgba(244, 238, 227, 0.7); }
-.cashday__item--total strong { color: var(--cream); }
 @media (max-width: 960px) {
-  .cashday { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .cashday__item strong { font-size: 20px; }
   .page-head__actions .adm-date--head { flex: 1 1 100%; }
 }
 
@@ -830,3 +813,27 @@ textarea.field__input { font-family: var(--font-sans); }
 .settings-link strong { font-size: 16px; color: var(--ink); }
 .settings-link:hover { border-color: var(--bronze); box-shadow: 0 10px 24px -16px rgba(0, 0, 0, 0.4); }
 #posPay input { min-width: 84px; }
+
+/* Касса за день — маленький значок рядом с датой, по нажатию окошко */
+#pageTitle { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.daycash { position: relative; display: inline-flex; }
+.daycash__btn {
+  display: inline-flex; align-items: baseline; gap: 6px;
+  padding: 6px 12px; border: 1px solid var(--line-dark); border-radius: 999px;
+  background: var(--cream-200); color: var(--ink-soft);
+  font: 600 13px/1.2 var(--font-sans); cursor: pointer; transition: border-color 0.2s, background 0.2s;
+}
+.daycash__btn strong { color: var(--forest-900); font-size: 15px; font-variant-numeric: tabular-nums; }
+.daycash__btn:hover, .daycash__btn[aria-expanded="true"] { border-color: var(--bronze); background: #fff; }
+.daycash__pop {
+  position: absolute; top: calc(100% + 8px); right: 0; z-index: 30;
+  display: flex; flex-direction: column; gap: 2px; min-width: 240px; padding: 10px;
+  border: 1px solid var(--line-dark); border-radius: 14px; background: #fff;
+  box-shadow: 0 18px 40px -18px rgba(0, 0, 0, 0.45);
+  font: 500 14px/1.3 var(--font-sans); letter-spacing: 0;
+}
+.daycash__pop[hidden] { display: none; }
+.daycash__row { display: flex; justify-content: space-between; gap: 16px; white-space: nowrap; padding: 8px 10px; border-radius: 8px; color: var(--ink-soft); }
+.daycash__row strong { color: var(--ink); font-variant-numeric: tabular-nums; }
+.daycash__row--total { margin-top: 4px; background: var(--forest-900); color: rgba(244, 238, 227, 0.75); }
+.daycash__row--total strong { color: var(--cream); }
