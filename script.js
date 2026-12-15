@@ -18,7 +18,7 @@
   const D = window.SkilData;
   const SERVICES = D.SERVICES;
   const ANY = "any";
-  const MASTERS = D.BARBERS.concat([{ id: ANY, name: "Любой свободный мастер" }]);
+  const masters = () => D.BARBERS.concat([{ id: ANY, name: "Любой свободный мастер" }]);
   const masterName = (id) => (id === ANY ? "Любой свободный мастер" : D.barberName(id));
 
   /* ---------- Год в подвале ---------- */
@@ -292,6 +292,8 @@
   // Выключенную в админке услугу на сайте не показываем.
   D.servicesReady.then(() => {
     renderServiceChoices();
+    renderMasterChoices();
+    renderMasterCards();
     // Должности мастеров из админки — на карточках и в окне записи
     $$("[data-position]").forEach((el) => { const p = D.barberPosition(el.dataset.position); if (p) el.textContent = p; });
     $$(".service-card[data-service]").forEach((card) => {
@@ -394,18 +396,46 @@
   }
 
   const masterChoices = $("#masterChoices");
-  MASTERS.forEach((m, i) => {
-    const label = document.createElement("label");
-    label.className = "choice choice--master";
-    label.innerHTML = `
-      <input type="radio" name="master" value="${m.id}" id="mst-${i}">
-      <span class="choice__name">${m.name}</span>
-      ${m.position ? `<span class="choice__pos" data-position="${m.id}">${m.position}</span>` : ""}`;
-    if (m.id === ANY) {
-      label.querySelector(".choice__name").style.cssText = "font-family:var(--font-sans);font-size:15px;";
-    }
-    masterChoices.appendChild(label);
-  });
+  function renderMasterChoices() {
+    if (state.master && state.master !== ANY && !D.BARBERS.some((b) => b.id === state.master)) state.master = "";
+    masterChoices.innerHTML = "";
+    masters().forEach((m, i) => {
+      const label = document.createElement("label");
+      label.className = "choice choice--master";
+      label.innerHTML = `
+        <input type="radio" name="master" value="${escHtml(m.id)}" id="mst-${i}">
+        <span class="choice__name">${escHtml(m.name)}</span>
+        ${m.position ? `<span class="choice__pos" data-position="${escHtml(m.id)}">${escHtml(m.position)}</span>` : ""}`;
+      if (m.id === ANY) {
+        label.querySelector(".choice__name").style.cssText = "font-family:var(--font-sans);font-size:15px;";
+      }
+      if (m.id === state.master) label.querySelector("input").checked = true;
+      masterChoices.appendChild(label);
+    });
+    syncCheckedClass(masterChoices);
+  }
+  renderMasterChoices();
+
+  // Блок «Мастера» на сайте: уволенных скрываем, новых (добавленных в админке) показываем
+  function renderMasterCards() {
+    const grid = $(".masters__grid");
+    if (!grid) return;
+    $$(".master", grid).forEach((card) => {
+      const btn = $("[data-book-master]", card);
+      if (btn) card.hidden = !D.BARBERS.some((b) => b.id === btn.dataset.bookMaster);
+    });
+    D.BARBERS.forEach((b) => {
+      if ($(`[data-book-master="${CSS.escape(b.id)}"]`, grid)) return;
+      const card = document.createElement("article");
+      card.className = "master";
+      card.innerHTML = `
+        <div class="master__photo master__photo--empty" aria-hidden="true"><span>${escHtml(b.name.charAt(0))}</span></div>
+        <h3 class="master__name">${escHtml(b.name)}</h3>
+        <p class="master__pos" data-position="${escHtml(b.id)}">${escHtml(b.position || "Барбер")}</p>
+        <button type="button" class="master__book" data-book-master="${escHtml(b.id)}">Записаться к мастеру</button>`;
+      grid.appendChild(card);
+    });
+  }
 
   // Резерв для браузеров без :has()
   function syncCheckedClass(container) {
@@ -677,13 +707,14 @@
   });
 
   // Кнопки у мастеров: мастер выбран заранее
-  $$("[data-book-master]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      if (!confirmBox.hidden) resetBooking();
-      selectRadio("master", btn.dataset.bookMaster);
-      goToStep(state.service ? 3 : 1);
-      openBooking();
-    });
+  // (через document — чтобы работали и карточки новых мастеров)
+  document.addEventListener("click", (ev) => {
+    const btn = ev.target.closest("[data-book-master]");
+    if (!btn) return;
+    if (!confirmBox.hidden) resetBooking();
+    selectRadio("master", btn.dataset.bookMaster);
+    goToStep(state.service ? 3 : 1);
+    openBooking();
   });
 
   // Общие кнопки «Записаться» — просто к форме

@@ -846,3 +846,18 @@ textarea.field__input { font-family: var(--font-sans); }
 .jr__entry--short strong { font-size: 13px; }
 .jr__entry--short .jr__svc { font-size: 11.5px; color: var(--ink-soft); }
 .jr__entry:not(.jr__entry--short) .jr__svc { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+
+/* Настройки: сотрудники и услуги */
+.set-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.set-head .adm-card__title { margin: 0; }
+.set-add { margin-top: 16px; padding-top: 16px; border-top: 1px dashed var(--line-dark); }
+tr.is-off td { color: var(--ink-soft); }
+tr.is-off strong { text-decoration: line-through; }
+
+/* Окно визита: время визита */
+.dur-box { display: grid; gap: 10px; padding: 14px 16px; border: 1px solid var(--line-dark); border-radius: 14px; background: var(--cream-200); }
+.dur-box__now { margin: 0; font-size: 14px; color: var(--ink-soft); }
+.dur-box__now strong { color: var(--ink); }
+.dur-box__row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+.dur-box__row .field { flex: 1 1 160px; margin: 0; }
+.dur-box__hint { margin: 0; font-size: 13px; }

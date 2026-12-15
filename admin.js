@@ -112,6 +112,9 @@
   const timeOptions = (sel, from, to) => halfTimes(from, to).map((t) => `<option${t === sel ? " selected" : ""}>${t}</option>`).join("");
   const durationOptions = (sel) => [15, 30, 45, 60, 75, 90, 120, 150, 180, 240]
     .map((m) => `<option value="${m}"${m === sel ? " selected" : ""}>${D.formatDuration(m)}</option>`).join("");
+  // Длительность визита: шаг 15 минут, до 4 часов (и текущая, если она нестандартная)
+  const visitDurations = (sel) => [...new Set([15, 30, 45, 60, 75, 90, 105, 120, 135, 150, 165, 180, 210, 240, sel])].sort((a, b) => a - b)
+    .map((m) => `<option value="${m}"${m === sel ? " selected" : ""}>${D.formatDuration(m)}</option>`).join("");
   const methodOptions = (sel, list = MONEY_METHODS) => list.map((m) => `<option value="${m}"${m === sel ? " selected" : ""}>${METHODS[m]}</option>`).join("");
   const seg = (id, items, sel, attr = "data-v") => `<div class="seg" id="${id}" role="radiogroup">
       ${items.map(([k, l]) => `<button type="button" class="seg__btn${k === sel ? " is-active" : ""}" ${attr}="${k}" role="radio" aria-checked="${k === sel}">${l}</button>`).join("")}
@@ -425,7 +428,19 @@
     } catch (e) { /* остаются статьи по умолчанию */ }
   }
   async function loadHours() { try { hours = await D.db.select("barber_hours"); } catch (err) { hours = []; } }
-  async function loadBarbers() { try { barbersCfg = await D.db.select("barbers", (q) => q.order("sort")); } catch (err) { barbersCfg = []; } }
+  async function loadBarbers() {
+    try { barbersCfg = await D.db.select("barbers", (q) => q.order("sort")); } catch (err) { barbersCfg = []; }
+    if (D.applyBarbers && barbersCfg.length) D.applyBarbers(barbersCfg);
+  }
+  // id нового мастера латиницей из имени: «Фаррух» → farrukh
+  const TRANSLIT = { а: "a", б: "b", в: "v", г: "g", ғ: "gh", д: "d", е: "e", ё: "yo", ж: "zh", з: "z", и: "i", ӣ: "i", й: "y", к: "k", қ: "q", л: "l", м: "m", н: "n", о: "o", п: "p", р: "r", с: "s", т: "t", у: "u", ӯ: "u", ф: "f", х: "kh", ҳ: "h", ц: "ts", ч: "ch", ҷ: "j", ш: "sh", щ: "sh", ъ: "", ы: "y", ь: "", э: "e", ю: "yu", я: "ya" };
+  function barberIdFrom(name) {
+    const base = name.toLowerCase().split("").map((c) => (c in TRANSLIT ? TRANSLIT[c] : c)).join("")
+      .replace(/[^a-z0-9]+/g, "").slice(0, 20) || "master";
+    let id = base, n = 2;
+    while (barbersCfg.some((b) => b.id === id)) id = base + n++;
+    return id;
+  }
   const cfgOf = (id) => barbersCfg.find((b) => b.id === id) || {};
   const activeServices = () => services.filter((s) => s.active);
   const serviceByName = (name) => services.find((s) => s.name === name);
@@ -816,6 +831,12 @@
     const svc = serviceByName(e.service);
     const basePrice = priceFor(svc, e.barberId) ?? (e.price != null ? e.price : "");
     const paid = e.status === "came" && e.payMethod;
+    // «Закончил сейчас»: только сегодня, пока визит идёт; время округляем вверх до 15 минут
+    const nowD = new Date(), nowMin = nowD.getHours() * 60 + nowD.getMinutes();
+    const startMin = D.toMin(e.time);
+    const finishAt = e.date === today() && nowMin > startMin && nowMin < startMin + e.duration
+      ? (() => { const dur = Math.max(15, Math.ceil((nowMin - startMin) / 15) * 15); return dur < e.duration ? { dur, end: D.toTime(startMin + dur) } : null; })()
+      : null;
 
     entryBody.innerHTML = `
       <h2 class="adm-dialog__title" id="entryDialogTitle">${esc(e.name)}</h2>
@@ -879,6 +900,16 @@
         <div class="pay-sum" id="paySum"></div>
         <button type="submit" class="btn btn--primary btn--block">Провести оплату</button>
       </form>`}
+      <h3 class="adm-dialog__sub">Время визита</h3>
+      <form class="dur-box" id="durForm" novalidate>
+        <p class="dur-box__now">Сейчас: <strong>${e.time}–${endOf(e)}</strong> (${esc(D.formatDuration(e.duration))})</p>
+        ${finishAt ? `<button type="button" class="btn btn--primary" id="finishNow">Закончил сейчас — освободить с ${finishAt.end}</button>` : ""}
+        <div class="dur-box__row">
+          <label class="field"><span class="field__label">Длительность</span><select class="field__input" name="duration">${visitDurations(e.duration)}</select></label>
+          <button type="submit" class="btn btn--line-dark">Сохранить время</button>
+        </div>
+        <p class="adm-muted dur-box__hint">Мастер закончил раньше — сократите время: на сайте оно сразу станет свободным для других клиентов.</p>
+      </form>
       <h3 class="adm-dialog__sub">Перенести</h3>
       <form class="adm-grid adm-grid--3" id="moveForm" novalidate>
         <label class="field"><span class="field__label">Мастер</span><select class="field__input" name="barberId">${barberOptions(e.barberId)}</select></label>
@@ -993,6 +1024,20 @@
         await D.updateEntry(e.id, { status: "booked", payMethod: null, discount: 0, price: priceFor(svc, e.barberId) ?? e.price });
       }, "Оплата отменена", err, { keepOpen: true, after: reopen });
     });
+    // Время визита: сократить или удлинить
+    const setDuration = (dur, text) => {
+      if (startMin + dur > CLOSE) { err.textContent = "Визит выходит за 22:00."; return; }
+      if (dur === e.duration) { err.textContent = "Длительность не изменилась."; return; }
+      save(() => D.updateEntry(e.id, { duration: dur }), text, err, { keepOpen: true, after: reopen });
+    };
+    $("#durForm", entryBody).addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      const dur = Number(ev.target.duration.value);
+      setDuration(dur, dur < e.duration ? `Визит сокращён до ${D.formatDuration(dur)} — время освободилось` : `Визит продлён до ${D.formatDuration(dur)}`);
+    });
+    const finishBtn = $("#finishNow", entryBody);
+    if (finishBtn) finishBtn.addEventListener("click", () => setDuration(finishAt.dur, `Готово: с ${finishAt.end} мастер свободен`));
+
     $("#moveForm", entryBody).addEventListener("submit", (ev) => {
       ev.preventDefault();
       const f = ev.target;
@@ -1072,6 +1117,7 @@
     const c = cfgOf(id);
     const positions = [...new Set(barbersCfg.map((b) => b.position).filter(Boolean).concat(["TOP Barber", "PRO Barber", "Барбер"]))];
     formDialog(D.barberName(id), `
+      <label class="field"><span class="field__label">Имя (видно на сайте)</span><input class="field__input" name="name" value="${esc(c.name || D.barberName(id))}" maxlength="40" required></label>
       <label class="field"><span class="field__label">Должность</span><input class="field__input" name="position" list="posList" value="${esc(c.position || "")}" maxlength="40">
         <datalist id="posList">${positions.map((p) => `<option value="${esc(p)}">`).join("")}</datalist></label>
       <label class="field"><span class="field__label">Телефон</span><input class="field__input" name="phone" type="tel" value="${esc(c.phone || "")}" maxlength="30"></label>
@@ -1080,8 +1126,10 @@
       <label class="field"><span class="field__label">Оклад в месяц, с.</span><input class="field__input" name="fixed" type="number" min="0" value="${Number(c.pay_fixed || 0)}"></label>
       <p class="adm-grid__wide adm-muted">График: ${esc(scheduleText(id))}. Изменить — «Сотрудники → График работы».</p>`,
     (f, err) => save(async () => {
+      const name = f.name.value.trim();
+      if (name.length < 2) throw userError("Укажите имя мастера.");
       await D.db.update("barbers", { id }, {
-        position: f.position.value.trim() || "Барбер", phone: f.phone.value.trim() || null,
+        name, position: f.position.value.trim() || "Барбер", phone: f.phone.value.trim() || null,
         pay_percent: Math.min(100, Number(f.pp.value || 0)), product_percent: Math.min(100, Number(f.pr.value || 0)), pay_fixed: Math.max(0, Number(f.fixed.value || 0))
       });
       await loadBarbers();
@@ -1983,7 +2031,9 @@
      НАСТРОЙКИ
      ========================================================= */
   PAGES.settings = async () => {
-    await loadBarbers();
+    await Promise.all([loadBarbers(), loadServices()]);
+    const staffAll = barbersCfg.slice().sort((a, b) => (a.active === false) - (b.active === false) || (a.sort || 0) - (b.sort || 0));
+    const svcCats = [...new Set(services.map((s) => s.category || "Основные услуги"))];
     // Должности: из мастеров + стандартные
     const positions = [...new Set(D.BARBERS.map((b) => cfgOf(b.id).position || "Барбер").concat(["TOP Barber", "PRO Barber"]))];
     const posRows = positions.map((p) => {
@@ -1992,6 +2042,43 @@
       return { p, members, pp: Number(c.pay_percent ?? 50), pr: Number(c.product_percent ?? 10), fixed: Number(c.pay_fixed ?? 0) };
     });
     page.innerHTML = `
+      <section class="adm-card" id="setStaff">
+        <h2 class="adm-card__title">Сотрудники</h2>
+        <p class="adm-hint adm-hint--block">Новый мастер сразу появляется в журнале, в онлайн-записи и на сайте в блоке «Мастера». Уволенного мастера лучше «Скрыть»: история записей и зарплат сохранится.</p>
+        <div class="adm-table-wrap"><table class="adm-table">
+          <thead><tr><th>Имя</th><th>Должность</th><th>Телефон</th><th>% с услуг</th><th>На сайте</th><th></th></tr></thead>
+          <tbody>${staffAll.map((b) => `<tr data-staff="${esc(b.id)}"${b.active === false ? ' class="is-off"' : ""}>
+            <td><strong>${esc(b.name)}</strong></td>
+            <td>${esc(b.position || "Барбер")}</td>
+            <td>${esc(b.phone || "—")}</td>
+            <td>${Number(b.pay_percent ?? 50)}%</td>
+            <td>${b.active === false ? '<span class="adm-badge">скрыт</span>' : "работает"}</td>
+            <td class="svc-actions"><button type="button" class="sbtn" data-edit-staff>Изменить</button>
+              ${b.active === false ? '<button type="button" class="sbtn sbtn--primary" data-staff-on>Вернуть</button>' : '<button type="button" class="sbtn sbtn--danger" data-staff-off>Скрыть</button>'}</td>
+          </tr>`).join("")}</tbody>
+        </table></div>
+        <form class="adm-grid adm-grid--3 set-add" id="staffAddForm" novalidate>
+          <label class="field"><span class="field__label">Имя нового мастера</span><input class="field__input" name="name" maxlength="40" placeholder="Например: Фаррух"></label>
+          <label class="field"><span class="field__label">Должность</span><select class="field__input" name="position"><option>PRO Barber</option><option>TOP Barber</option><option>Барбер</option></select></label>
+          <label class="field"><span class="field__label">Телефон</span><input class="field__input" name="phone" type="tel" maxlength="30" placeholder="+992 ..."></label>
+          <button type="submit" class="btn btn--primary adm-grid__wide">+ Добавить сотрудника</button>
+        </form>
+        <p class="field-error" id="staffError" aria-live="polite"></p>
+      </section>
+
+      <section class="adm-card" id="setServices">
+        <div class="set-head">
+          <h2 class="adm-card__title">Услуги, цены и длительность</h2>
+          <button type="button" class="btn btn--line-dark" id="setAddService">+ Добавить услугу</button>
+        </div>
+        <p class="adm-hint adm-hint--block">Измените цену или длительность и нажмите «Сохранить» — на сайте поменяется сразу. «Онлайн-запись: Выкл» — услуга не видна клиентам.</p>
+        <datalist id="svcCats">${svcCats.map((c) => `<option value="${esc(c)}">`).join("")}</datalist>
+        <div class="adm-table-wrap"><table class="adm-table svc-table" id="setSvcTable">
+          <thead><tr><th>Название</th><th>Онлайн-запись</th><th>PRO, с.</th><th>TOP, с.</th><th>Длительность</th><th>Категория</th><th class="num">Порядок</th><th></th></tr></thead>
+          <tbody>${services.map(serviceRow).join("")}</tbody>
+        </table></div>
+      </section>
+
       <section class="adm-card">
         <h2 class="adm-card__title">Зарплата по должностям</h2>
         <p class="adm-hint adm-hint--block">Процент применяется сразу ко всем мастерам этой должности. Отдельному мастеру можно изменить в «Сотрудники → Список сотрудников».</p>
@@ -2022,14 +2109,54 @@
       <section class="adm-card">
         <h2 class="adm-card__title">Другие настройки</h2>
         <div class="settings-links">
-          <button type="button" class="settings-link" data-go="services"><strong>Услуги и цены</strong><span>Добавить услугу, изменить цены PRO / TOP и длительность</span></button>
-          <button type="button" class="settings-link" data-go="staff/list"><strong>Сотрудники</strong><span>Должность, телефон и зарплата каждого мастера</span></button>
           <button type="button" class="settings-link" data-go="staff/hours"><strong>График работы</strong><span>Рабочие дни и часы мастеров</span></button>
           <button type="button" class="settings-link" data-go="staff/positions"><strong>Должности</strong><span>Переименовать должность</span></button>
           <button type="button" class="settings-link" data-go="goods/list"><strong>Товары</strong><span>Названия, цены, штрихкоды, категории</span></button>
           <button type="button" class="settings-link" data-go="notify"><strong>Тексты сообщений</strong><span>Напоминания, поздравления, просьба об отзыве</span></button>
         </div>
       </section>`;
+
+    // Сотрудники
+    $("#setStaff").addEventListener("click", (e) => {
+      const row = e.target.closest("tr[data-staff]");
+      if (!row) return;
+      const id = row.dataset.staff;
+      if (e.target.closest("[data-edit-staff]")) openStaff(id);
+      const off = e.target.closest("[data-staff-off]");
+      if (off) {
+        if (off.dataset.confirm !== "1") { off.dataset.confirm = "1"; off.textContent = "Точно скрыть?"; off.classList.add("is-confirm"); return; }
+        save(async () => {
+          const future = (await D.listEntries(today(), addDays(today(), 31))).filter((x) => x.type === "booking" && x.barberId === id);
+          if (future.length) throw userError(`У мастера ${future.length} будущих записей. Сначала перенесите их другому мастеру.`);
+          await D.db.update("barbers", { id }, { active: false });
+          await loadBarbers();
+        }, "Мастер скрыт с сайта и из журнала", $("#staffError"));
+      }
+      if (e.target.closest("[data-staff-on]")) save(async () => { await D.db.update("barbers", { id }, { active: true }); await loadBarbers(); }, "Мастер снова работает", $("#staffError"));
+    });
+    $("#staffAddForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const f = e.target, name = f.name.value.trim();
+      if (name.length < 2) { $("#staffError").textContent = "Введите имя мастера."; f.name.focus(); return; }
+      if (barbersCfg.some((b) => b.active !== false && b.name.toLowerCase() === name.toLowerCase())) { $("#staffError").textContent = "Мастер с таким именем уже есть."; return; }
+      const position = f.position.value;
+      const same = barbersCfg.find((b) => b.position === position);
+      save(async () => {
+        await D.db.insert("barbers", {
+          id: barberIdFrom(name), name, position, phone: f.phone.value.trim() || null, active: true,
+          sort: Math.max(0, ...barbersCfg.filter((b) => b.active !== false).map((b) => b.sort || 0)) + 1,
+          pay_percent: same ? Number(same.pay_percent) : 50, product_percent: same ? Number(same.product_percent) : 10
+        });
+        await loadBarbers();
+      }, `Мастер ${name} добавлен`, $("#staffError"));
+    });
+    // Услуги
+    $("#setSvcTable").addEventListener("click", onServiceClick);
+    $("#setAddService").addEventListener("click", () => {
+      const body = $("#setSvcTable tbody");
+      body.insertAdjacentHTML("afterbegin", serviceRow({ id: null, name: "", price: null, price_top: null, duration: 30, sort: services.length + 1, active: true, category: svcCats[0] || "Основные услуги" }));
+      $("tr:first-child input[name=name]", body).focus();
+    });
 
     $("#posPay").addEventListener("click", (e) => {
       if (!e.target.closest("[data-save]")) return;

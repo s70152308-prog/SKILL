@@ -2050,3 +2050,15 @@ em { font-style: italic; }
 .svc-total__sum > span { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: rgba(244, 238, 227, 0.6); }
 .svc-total__sum strong { font-family: var(--font-serif); font-size: 24px; font-weight: 600; color: var(--bronze-light); white-space: nowrap; }
 .svc-total__sum small { font-family: var(--font-sans); font-size: 11px; font-weight: 700; letter-spacing: 0.06em; color: rgba(244, 238, 227, 0.65); }
+
+/* Новый мастер без фото: первая буква имени */
+.master__photo--empty {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 3 / 4;
+  background:
+    radial-gradient(70% 60% at 70% 20%, rgba(201, 154, 98, 0.3), transparent 70%),
+    linear-gradient(160deg, var(--forest-800), var(--forest-950));
+}
+.master__photo--empty span { font-family: var(--font-serif); font-size: clamp(72px, 10vw, 120px); color: var(--bronze-light); }
+.master[hidden] { display: none; }

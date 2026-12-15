@@ -60,6 +60,15 @@
     const b = BARBERS.find((x) => x.id === id);
     return b ? b.name : (FORMER[id] || "");
   }
+  // Мастера из базы (админка → Настройки → Сотрудники). Массив меняем на месте — на него ссылаются другие файлы.
+  function applyBarbers(rows) {
+    if (!Array.isArray(rows)) return;
+    rows.filter((r) => r.active === false).forEach((r) => { FORMER[r.id] = r.name; });
+    const active = rows.filter((r) => r.active !== false && r.name)
+      .sort((a, b) => (a.sort || 0) - (b.sort || 0));
+    if (!active.length) return;
+    BARBERS.splice(0, BARBERS.length, ...active.map((r) => ({ id: r.id, name: r.name, position: r.position || "" })));
+  }
   function barberPosition(id) {
     const b = BARBERS.find((x) => x.id === id);
     return b ? b.position || "" : "";
@@ -156,7 +165,7 @@
   }
 
   const common = {
-    BARBERS, SERVICES, HOURS, SLOT_STEP,
+    BARBERS, SERVICES, HOURS, SLOT_STEP, applyBarbers,
     toMin, toTime, localISO, slotTimes, barberName, barberPosition, serviceDuration, isSlotFree, isPast, serviceTotals, SERVICE_SEP,
     formatPrice, formatDuration, servicePrice, servicePriceText,
     /* Подписка на изменения (новые записи, отметки «занято») */
@@ -272,12 +281,9 @@
       try {
         const { data, error } = await sb.from("services").select("*").order("sort");
         if (!error && data) applyServices(data);
-        // Должности мастеров тоже меняются в админке («Сотрудники»)
-        const res = await sb.from("barbers").select("id, position");
-        if (!res.error && res.data) res.data.forEach((r) => {
-          const b = BARBERS.find((x) => x.id === r.id);
-          if (b && r.position) b.position = r.position;
-        });
+        // Мастера (имя, должность, кто работает) тоже меняются в админке
+        const res = await sb.from("barbers").select("id, name, position, active, sort");
+        if (!res.error && res.data) applyBarbers(res.data);
       } catch (e) { /* остаются услуги по умолчанию */ }
     })();
 
