@@ -58,6 +58,7 @@
   };
   let services = [];             // все услуги (вместе с выключенными)
   let hours = [];                // график работы мастеров
+  let barberDays = [];           // особые дни: выходной или другое время на конкретную дату
   let barbersCfg = [];           // мастера из базы: должность, телефон, проценты
   let dayEntries = [];           // записи открытого дня
   let busy = false;
@@ -428,6 +429,10 @@
     } catch (e) { /* остаются статьи по умолчанию */ }
   }
   async function loadHours() { try { hours = await D.db.select("barber_hours"); } catch (err) { hours = []; } }
+  async function loadBarberDays(from, to) {
+    try { barberDays = await D.db.select("barber_days", (q) => q.gte("day", from).lte("day", to)); } catch (err) { barberDays = []; }
+  }
+  const dayOverride = (barberId, iso) => barberDays.find((d) => d.barber_id === barberId && d.day === iso);
   async function loadBarbers() {
     try { barbersCfg = await D.db.select("barbers", (q) => q.order("sort")); } catch (err) { barbersCfg = []; }
     if (D.applyBarbers && barbersCfg.length) D.applyBarbers(barbersCfg);
@@ -454,6 +459,14 @@
 
   // Нерабочие интервалы мастера в этот день по графику: [[начало, конец], ...] в минутах
   function offIntervals(barberId, iso) {
+    const ov = dayOverride(barberId, iso);
+    if (ov) {
+      if (ov.off) return [[OPEN, CLOSE]];
+      const s = D.toMin(ov.start_time), e = D.toMin(ov.end_time), out = [];
+      if (s > OPEN) out.push([OPEN, s]);
+      if (e < CLOSE) out.push([e, CLOSE]);
+      return out;
+    }
     const mine = hours.filter((h) => h.barber_id === barberId);
     if (!mine.length) return [];
     const row = mine.find((h) => h.weekday === parseISO(iso).getDay());
@@ -617,7 +630,7 @@
 
   PAGES.journal = async () => {
     setHead();
-    dayEntries = await D.listEntries(view.date, view.date);
+    [dayEntries] = await Promise.all([D.listEntries(view.date, view.date), loadBarberDays(view.date, view.date)]);
     const bookings = dayEntries.filter((e) => e.type === "booking");
     const came = bookings.filter((e) => e.status === "came");
     const expected = bookings.filter((e) => e.status !== "no_show").reduce((s, e) => s + (e.price || 0), 0);
@@ -627,9 +640,11 @@
       const offs = offIntervals(b.id, view.date);
       const dayOff = (offs.length === 1 && offs[0][0] === OPEN && offs[0][1] === CLOSE) ||
         dayEntries.some((e) => e.type === "block" && e.barberId === b.id && e.duration >= CLOSE - OPEN);
-      const sub = n ? n + " " + plural(n, "запись", "записи", "записей") : dayOff ? "выходной" : "нет записей";
+      const ov = dayOverride(b.id, view.date);
+      const sub = (ov && ov.off ? "мастера нет" : dayOff ? "выходной" : "") + (n ? (ov && ov.off || dayOff ? " · " : "") + n + " " + plural(n, "запись", "записи", "записей") : dayOff || (ov && ov.off) ? "" : "нет записей");
       const pos = cfgOf(b.id).position;
-      parts.push(`<div class="jr__head" style="grid-column:${i + 2}">${esc(b.name)}<span>${pos ? esc(pos) + " · " : ""}${sub}</span></div>`);
+      const special = ov && !ov.off ? ` · ${ov.start_time.slice(0, 5)}–${ov.end_time.slice(0, 5)}` : "";
+      parts.push(`<button type="button" class="jr__head${ov ? " is-special" : ""}" style="grid-column:${i + 2}" data-head="${esc(b.id)}" aria-haspopup="menu" title="Рабочее время, выходной, график">${esc(b.name)}<span>${pos ? esc(pos) + " · " : ""}${sub}${special}</span><i class="jr__head-more" aria-hidden="true">⋯</i></button>`);
     });
     for (let m = OPEN; m < CLOSE; m += 60) parts.push(`<div class="jr__time" style="grid-row:${(m - OPEN) / HALF + 2} / span 2">${D.toTime(m)}</div>`);
     D.BARBERS.forEach((b, i) => {
@@ -733,6 +748,7 @@
     if ($("#dayToday")) $("#dayToday").addEventListener("click", () => { view.date = today(); renderPage(); });
     $("#dayInput").addEventListener("change", (e) => { if (e.target.value) { view.date = e.target.value; renderPage(); } });
     $("#addEntryBtn").addEventListener("click", () => openNewEntry({ barberId: D.BARBERS[0].id, date: view.date, time: firstFreeTime() }));
+    $$("[data-head]", page).forEach((h) => h.addEventListener("click", (ev) => { ev.stopPropagation(); openBarberMenu(h.dataset.head, h); }));
     $("#jrGrid").addEventListener("click", (e) => {
       const entryBtn = e.target.closest(".jr__entry");
       if (entryBtn) { const entry = dayEntries.find((x) => x.id === entryBtn.dataset.id); if (entry) openEntry(entry); return; }
@@ -2086,6 +2102,98 @@
     const add = opt && inp.closest("form").querySelector("#addProduct");
     if (add) { add.click(); inp.value = ""; inp.classList.remove("is-found"); }
   });
+
+  /* ---------- Меню мастера в журнале: рабочее время, выходной, график ---------- */
+  const dayTimes = (sel, from = OPEN, to = CLOSE) => {
+    const out = [];
+    for (let m = from; m <= to; m += HALF) out.push(`<option value="${D.toTime(m)}"${D.toTime(m) === sel ? " selected" : ""}>${D.toTime(m)}</option>`);
+    return out.join("");
+  };
+  const datesBetween = (from, to) => { const out = []; for (let d = from; d <= to && out.length < 93; d = addDays(d, 1)) out.push(d); return out; };
+  function closeBarberMenu() { const m = $("#barberMenu"); if (m) m.remove(); }
+  document.addEventListener("click", (e) => { if (!e.target.closest("#barberMenu")) closeBarberMenu(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeBarberMenu(); });
+  window.addEventListener("scroll", closeBarberMenu, { passive: true });
+  function openBarberMenu(id, anchor) {
+    closeBarberMenu();
+    const name = D.barberName(id), d = view.date, ov = dayOverride(id, d);
+    const when = d === today() ? "сегодня" : dayShort(d);
+    const menu = document.createElement("div");
+    menu.id = "barberMenu";
+    menu.className = "jr-menu";
+    menu.setAttribute("role", "menu");
+    menu.innerHTML = `
+      <p class="jr-menu__title">${esc(name)} · ${esc(when)}</p>
+      <button type="button" role="menuitem" data-act="hours"><b>◷</b>Изменить рабочее время</button>
+      ${ov && ov.off ? "" : `<button type="button" role="menuitem" data-act="off"><b>✕</b>Отменить рабочий день (мастера нет)</button>`}
+      ${ov ? `<button type="button" role="menuitem" data-act="reset"><b>↺</b>Вернуть обычный график на этот день</button>` : ""}
+      <hr>
+      <button type="button" role="menuitem" data-act="add"><b>+</b>Добавить рабочие дни</button>
+      <button type="button" role="menuitem" data-act="remove"><b>−</b>Убрать рабочие дни (отпуск)</button>
+      <button type="button" role="menuitem" data-act="schedule"><b>▦</b>Настроить график работы</button>`;
+    document.body.appendChild(menu);
+    const r = anchor.getBoundingClientRect();
+    menu.style.top = Math.min(r.bottom + 6, window.innerHeight - menu.offsetHeight - 8) + "px";
+    menu.style.left = Math.max(8, Math.min(r.left, window.innerWidth - menu.offsetWidth - 8)) + "px";
+    menu.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-act]");
+      if (!b) return;
+      closeBarberMenu();
+      barberDayAction(b.dataset.act, id, d, ov);
+    });
+    const first = menu.querySelector("[data-act]");
+    if (first) first.focus();
+  }
+  function barberDayAction(act, id, d, ov) {
+    const name = D.barberName(id);
+    const n = dayEntries.filter((e) => e.type === "booking" && e.barberId === id && e.date === d).length;
+    const cur = offIntervals(id, d);
+    const curStart = cur.find(([s]) => s === OPEN) ? D.toTime(cur.find(([s]) => s === OPEN)[1]) : D.toTime(OPEN);
+    const curEndI = cur.find(([, e]) => e === CLOSE);
+    const curEnd = curEndI && curEndI[0] !== OPEN ? D.toTime(curEndI[0]) : D.toTime(CLOSE);
+    if (act === "schedule") { go("staff/hours"); return; }
+    if (act === "reset") { save(() => D.db.remove("barber_days", { barber_id: id, day: d }), `${name}: обычный график на ${dayShort(d)}`); return; }
+    if (act === "hours") {
+      formDialog(`${name}: рабочее время на ${dayShort(d)}`, `
+        <label class="field"><span class="field__label">Начало</span><select class="field__input" name="start">${dayTimes(curStart, OPEN, CLOSE - HALF)}</select></label>
+        <label class="field"><span class="field__label">Конец</span><select class="field__input" name="end">${dayTimes(curEnd, OPEN + HALF, CLOSE)}</select></label>
+        <p class="adm-grid__wide adm-muted">Только на этот день. На сайте клиенты смогут записаться к мастеру только в это время.</p>`,
+      (f, err) => {
+        if (D.toMin(f.end.value) <= D.toMin(f.start.value)) { err.textContent = "Конец должен быть позже начала."; return; }
+        save(() => D.db.upsert("barber_days", { barber_id: id, day: d, off: false, start_time: f.start.value, end_time: f.end.value, note: null }, "barber_id,day"),
+          `${name}: ${f.start.value}–${f.end.value} на ${dayShort(d)}`, err);
+      });
+      return;
+    }
+    if (act === "off") {
+      formDialog(`${name}: мастера нет ${d === today() ? "сегодня" : dayShort(d)}`, `
+        ${n ? `<p class="adm-grid__wide adm-warn">У мастера ${n} ${plural(n, "запись", "записи", "записей")} на этот день. Перенесите их другому мастеру или позвоните клиентам — записи сами не отменятся.</p>` : ""}
+        <label class="field adm-grid__wide"><span class="field__label">Причина (для себя, необязательно)</span><input class="field__input" name="note" maxlength="80" placeholder="Например: заболел"></label>
+        <p class="adm-grid__wide adm-muted">На сайте к ${esc(name)} нельзя будет записаться на этот день. В журнале колонка будет отмечена «мастера нет».</p>`,
+      (f, err) => save(() => D.db.upsert("barber_days", { barber_id: id, day: d, off: true, start_time: null, end_time: null, note: f.note.value.trim() || null }, "barber_id,day"),
+        `${name}: отмечено, что мастера нет`, err), { submitText: "Отменить рабочий день" });
+      return;
+    }
+    const adding = act === "add";
+    formDialog(`${name}: ${adding ? "добавить рабочие дни" : "убрать рабочие дни"}`, `
+      <label class="field"><span class="field__label">С даты</span><input class="field__input" type="date" name="from" value="${d}"></label>
+      <label class="field"><span class="field__label">По дату (включительно)</span><input class="field__input" type="date" name="to" value="${d}"></label>
+      ${adding ? `<label class="field"><span class="field__label">Начало</span><select class="field__input" name="start">${dayTimes("10:00", OPEN, CLOSE - HALF)}</select></label>
+      <label class="field"><span class="field__label">Конец</span><select class="field__input" name="end">${dayTimes("22:00", OPEN + HALF, CLOSE)}</select></label>
+      <p class="adm-grid__wide adm-muted">Например, мастер выходит в свой выходной. На сайте эти дни станут доступны для записи.</p>`
+      : `<label class="field adm-grid__wide"><span class="field__label">Причина (необязательно)</span><input class="field__input" name="note" maxlength="80" placeholder="Например: отпуск"></label>
+      <p class="adm-grid__wide adm-muted">Например, отпуск. На сайте к мастеру нельзя будет записаться на эти дни.</p>`}`,
+    (f, err) => {
+      if (!f.from.value || !f.to.value || f.to.value < f.from.value) { err.textContent = "Проверьте даты: «по» не раньше «с»."; return; }
+      if (adding && D.toMin(f.end.value) <= D.toMin(f.start.value)) { err.textContent = "Конец должен быть позже начала."; return; }
+      const days = datesBetween(f.from.value, f.to.value);
+      const rows = days.map((day) => adding
+        ? { barber_id: id, day, off: false, start_time: f.start.value, end_time: f.end.value, note: null }
+        : { barber_id: id, day, off: true, start_time: null, end_time: null, note: f.note.value.trim() || null });
+      save(() => D.db.upsert("barber_days", rows, "barber_id,day"),
+        `${name}: ${adding ? "добавлено" : "убрано"} ${days.length} ${plural(days.length, "день", "дня", "дней")}`, err);
+    }, { submitText: adding ? "Добавить дни" : "Убрать дни" });
+  }
 
   /* =========================================================
      НАСТРОЙКИ

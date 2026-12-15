@@ -545,6 +545,19 @@
       slotsBox.innerHTML = '<p class="slots__empty">Не удалось загрузить свободное время. Проверьте интернет и выберите дату ещё раз — или запишитесь по телефону +992 979 21 71 71.</p>';
       return;
     }
+    // Мастер весь день не работает (выходной, отпуск, «мастера нет») — так и пишем, слоты не показываем
+    const offAllDay = (id) => entries.some((e) => e.barberId === id &&
+      D.toMin(e.time) <= D.HOURS.start * 60 && D.toMin(e.time) + e.duration >= D.HOURS.end * 60);
+    if (state.master !== ANY && offAllDay(state.master)) {
+      const working = D.BARBERS.filter((b) => !offAllDay(b.id));
+      if (state.time) state.time = "";
+      slotsBox.innerHTML = `<div class="slots__off">
+        <p><strong>${escHtml(masterName(state.master))} в этот день не работает.</strong> Выберите другой день${working.length ? " или другого мастера:" : "."}</p>
+        ${working.length ? `<div class="slots__alt">${working.map((b) => `<button type="button" class="slots__alt-btn" data-pick-master="${escHtml(b.id)}">${escHtml(b.name)}</button>`).join("")}</div>` : ""}
+      </div>`;
+      $$("[data-pick-master]", slotsBox).forEach((b) => b.addEventListener("click", () => selectRadio("master", b.dataset.pickMaster)));
+      return;
+    }
     const busyName = state.master === ANY ? "Все мастера заняты" : `${masterName(state.master)} занят`;
     slotsBox.innerHTML = "";
     let free = 0;

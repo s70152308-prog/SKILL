@@ -2076,3 +2076,10 @@ em { font-style: italic; }
 }
 .service-card__ph span { font-family: var(--font-serif); font-size: 96px; color: var(--bronze-light); }
 .service-card[hidden] { display: none; }
+
+/* Мастер не работает в выбранный день */
+.slots__off { grid-column: 1 / -1; padding: 16px 18px; border: 1px solid var(--line-dark); border-radius: 14px; background: #fff; }
+.slots__off p { margin: 0 0 12px; line-height: 1.5; }
+.slots__alt { display: flex; flex-wrap: wrap; gap: 8px; }
+.slots__alt-btn { padding: 10px 16px; border: 1px solid var(--forest-700); border-radius: 999px; background: none; font: 600 14px/1 var(--font-sans); color: var(--forest-900); cursor: pointer; }
+.slots__alt-btn:hover { background: var(--forest-900); color: var(--cream); }
