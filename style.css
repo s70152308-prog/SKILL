@@ -1661,3 +1661,9 @@ em { font-style: italic; }
 }
 
 .schedule__empty { padding: 28px 4px; color: var(--ink-soft); }
+
+/* Телефон: у владельца в шапке кабинета «Админ-панель» вместо «На сайт» */
+@media (max-width: 600px) {
+  .cabinet__actions:has(#adminLink:not([hidden])) a[href="index.html"] { display: none; }
+  .cabinet__actions .btn { padding: 0 14px; }
+}

@@ -88,6 +88,8 @@
     loginView.hidden = Boolean(s);
     dashView.hidden = !s;
     logoutBtn.hidden = !s;
+    // Владельцу — быстрый переход в админ-панель (там он уже будет вошедшим)
+    document.getElementById("adminLink").hidden = !s || s.role !== "owner";
     if (!s) return;
 
     if (s.role === "owner") {
